@@ -9,18 +9,36 @@ Si buscas directamente ejercicios de **matrices**, **archivos** o **punteros**, 
 
 ---
 
-## Cómo compilar y ejecutar en VS Code
+## Cómo compilar y ejecutar en VS Code (Windows / Linux / macOS)
 
-La carpeta `.vscode/` está configurada para que funcione en cualquier PC sin andar cambiando rutas a mano:
+La carpeta `.vscode/` es **multiplataforma**: funciona en cualquier PC sin cambiar rutas a mano. Los comandos usan `gcc`/`g++` del PATH, y `tasks.json` tiene bloques `windows`/`linux`/`osx` que VS Code aplica solo según el sistema donde se abra el repo.
 
-- Al abrir la carpeta en VS Code se ejecuta `.vscode/auto_config.ps1`, que detecta dónde están **MSYS2**, **TDM-GCC** (o Dev-C++) y `gdb.exe`.
-- Si llevo el repo en un pendrive, puedo meter los compiladores en `tools/msys2` o `tools/tdm-gcc` (esa carpeta está en `.gitignore` para no subirla a GitHub).
-- Para correr cualquier `.c` en su propia carpeta, abro el archivo y le doy a **F5** (siempre abre en **consola externa**). En el selector de *Run & Debug* (`Ctrl+Shift+D`) se puede alternar entre:
-  - `Ejecutar (Auto - Consola Externa)`
-  - `Ejecutar con MSYS2 (Consola Externa)`
-  - `Ejecutar con TDM-GCC (Consola Externa)`
-- Si en alguna PC solo hay `gcc` sin `gdb`, también está la tarea `Ejecutar en Consola Externa (Sin GDB)`.
-- Si hace falta compilar a mano desde consola:
+### 1. Preparar el compilador (una sola vez por máquina)
+
+- **Windows:** doble clic en **`setup.bat`**. El script detecta si ya hay `g++` en el PATH o si hay MSYS2/TDM-GCC instalados; si no hay nada, descarga **[w64devkit](https://github.com/skeeto/w64devkit)** (GCC + gdb + make portable) a `tools/w64devkit` y lo agrega al PATH del usuario. Reinicia VS Code después.
+- **Linux:** `bash setup.sh` (detecta apt/dnf/pacman/zypper/apk e instala GCC + gdb).
+- **macOS:** `bash setup.sh` (lanza `xcode-select --install`; clang + lldb).
+
+La carpeta `tools/` está en `.gitignore`: **los compiladores nunca se suben a GitHub**, cada máquina los consigue con el script. Si llevas el repo en un pendrive *con* su `tools/`, w64devkit funciona sin reinstalar (solo vuelve a correr `setup.bat` para registrarlo en el PATH).
+
+### 2. Compilar, ejecutar y depurar
+
+Extensión necesaria: **C/C++** (`ms-vscode.cpptools`, el repo la recomienda al abrirlo).
+
+| Acción | Cómo |
+|---|---|
+| Compilar C++ (debug) | `Ctrl+Shift+B` (tarea por defecto) |
+| Compilar **C** (debug) | `Ctrl+Shift+P` → *Tasks: Run Task* → **`C: compilar archivo activo (debug)`** |
+| Compilar C++ (release) | Tarea `C/C++: compilar archivo activo (release)` |
+| Compilar y ejecutar | Tarea **`C/C++: compilar y ejecutar archivo activo`** |
+| Depurar | Abrir el archivo y pulsar **F5** (compila antes automáticamente) |
+
+- El ejecutable se genera **junto al archivo fuente**, en su misma subcarpeta (`.exe` en Windows, sin extensión en Linux/macOS). Los `.exe` están ignorados por git y ocultos en el explorador de VS Code.
+- **En Windows el programa se ejecuta en un `cmd` externo** (no en la terminal integrada ni en Windows Terminal), y la ventana queda abierta al terminar para poder leer la salida. Con **F5** también se usa consola externa.
+  - *Nota:* si Windows 11 abre las consolas dentro de Windows Terminal, cambia el predeterminado en **Configuración → Sistema → Para desarrolladores → Terminal → Host de consola de Windows**.
+- IntelliSense busca headers en todas las subcarpetas (`${workspaceFolder}/**`), y las tareas añaden `-I` de la raíz por si incluyes headers compartidos (p. ej. las plantillas de validación).
+
+### 3. Compilar a mano desde consola (opcional)
 
 ```bash
 gcc -Wall -Wextra -static-libgcc archivo.c -o archivo.exe -lm
