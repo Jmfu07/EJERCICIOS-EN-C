@@ -5,3 +5,4 @@ tools/
 *.o
 *.obj
 *.out
+*.exe
