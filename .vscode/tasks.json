@@ -118,7 +118,16 @@
             "type": "shell",
             "command": "${fileDirname}${pathSeparator}${fileBasenameNoExtension}",
             "windows": {
-                "command": "${fileDirname}${pathSeparator}${fileBasenameNoExtension}.exe"
+                "type": "process",
+                "command": "cmd.exe",
+                "args": [
+                    "/c",
+                    "start",
+                    "Ejercicio C/C++",
+                    "cmd",
+                    "/k",
+                    "${fileDirname}${pathSeparator}${fileBasenameNoExtension}.exe"
+                ]
             },
             "options": {
                 "cwd": "${fileDirname}"
@@ -129,7 +138,7 @@
                 "focus": true,
                 "panel": "dedicated"
             },
-            "detail": "Compila y ejecuta en la terminal integrada"
+            "detail": "Windows: abre un cmd externo que queda abierto al terminar. Linux/Mac: terminal integrada"
         }
     ]
 }

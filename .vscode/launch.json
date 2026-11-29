@@ -23,7 +23,8 @@
             "preLaunchTask": "C/C++: compilar archivo activo (debug)",
             "windows": {
                 "program": "${fileDirname}${pathSeparator}${fileBasenameNoExtension}.exe",
-                "miDebuggerPath": "gdb.exe"
+                "miDebuggerPath": "gdb.exe",
+                "externalConsole": true
             },
             "osx": {
                 "MIMode": "lldb"
