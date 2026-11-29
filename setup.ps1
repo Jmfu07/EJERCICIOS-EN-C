@@ -99,22 +99,29 @@ if ($answer -notmatch '^[sSyY]') {
 Write-Host "Consultando la ultima version de w64devkit..."
 $headers = @{ 'User-Agent' = 'cpp-vscode-setup' }
 $release = Invoke-RestMethod -Uri 'https://api.github.com/repos/skeeto/w64devkit/releases/latest' -Headers $headers
-$asset = $release.assets | Where-Object { $_.name -match 'x64.*\.zip$' } | Select-Object -First 1
+# v1.x publicaba .zip; v2.x publica un autoextraible .7z.exe. Soportar ambos.
+$asset = $release.assets | Where-Object { $_.name -match 'x64.*\.(zip|7z\.exe)$' } | Select-Object -First 1
 if (-not $asset) {
-    $asset = $release.assets | Where-Object { $_.name -match '\.zip$' } | Select-Object -First 1
+    $asset = $release.assets | Where-Object { $_.name -match '\.(zip|7z\.exe)$' } | Select-Object -First 1
 }
-if (-not $asset) { throw "No se encontro un asset .zip en la ultima release de w64devkit." }
+if (-not $asset) { throw "No se encontro un asset .zip o .7z.exe en la ultima release de w64devkit." }
 
 $toolsDir = Join-Path $root 'tools'
 New-Item -ItemType Directory -Path $toolsDir -Force | Out-Null
-$zipPath = Join-Path $toolsDir $asset.name
+$dlPath = Join-Path $toolsDir $asset.name
 
 Write-Host "Descargando $($asset.name) ($([math]::Round($asset.size / 1MB)) MB)..."
-Invoke-WebRequest -Uri $asset.browser_download_url -OutFile $zipPath -Headers $headers
+Invoke-WebRequest -Uri $asset.browser_download_url -OutFile $dlPath -Headers $headers
 
 Write-Host "Extrayendo..."
-Expand-Archive -Path $zipPath -DestinationPath $toolsDir -Force
-Remove-Item $zipPath
+if ($asset.name -match '\.zip$') {
+    Expand-Archive -Path $dlPath -DestinationPath $toolsDir -Force
+} else {
+    # Autoextraible 7z: -y = sin preguntas, -o = directorio destino
+    $p = Start-Process -FilePath $dlPath -ArgumentList '-y', "`"-o$toolsDir`"" -Wait -PassThru
+    if ($p.ExitCode -ne 0) { throw "El extractor de w64devkit termino con codigo $($p.ExitCode)." }
+}
+Remove-Item $dlPath
 
 $binDir = Join-Path $toolsDir 'w64devkit\bin'
 if (-not (Test-Path (Join-Path $binDir 'g++.exe'))) {
