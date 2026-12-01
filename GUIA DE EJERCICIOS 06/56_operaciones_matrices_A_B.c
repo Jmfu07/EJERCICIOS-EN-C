@@ -32,7 +32,7 @@
 #include <stdlib.h>
 #include <conio.h>
 
-void mostrarMatriz(const char *titulo, int m[4][4]) {
+void mostrarMatriz(const char titulo[], int m[4][4]) {
     int i, j;
     printf("\n%s:\n", titulo);
     for (i = 0; i < 4; i++) {

@@ -8,14 +8,18 @@
 #define _WIN32_WINNT 0x0600
 #include <windows.h>
 #include <stdio.h>
+#include <stdlib.h>
+#include <string.h>
 
 #define TECLA_SALIDA VK_F12
-#define PERMITIR_ALTGR 0   /* 1 = deja pasar AltGr (para @ \ | # en teclado espanol) */
+#define PERMITIR_ALTGR 1   /* 1 = deja pasar AltGr (para @ \ | # en teclado espanol) */
+#define DOWN(vk) ((GetAsyncKeyState(vk) & 0x8000) != 0)
 
 static HHOOK g_hook;
 static HANDLE g_th, g_listo;
 static DWORD g_hilo;
-static BOOL pasada[256];   /* pasada[tecla]: su pulsacion llego a Windows, asi que su soltado tambien debe llegar */
+static volatile LONG g_activo;
+static BOOL pasada[256], g_winL, g_winR, g_altL;   /* pasada[tecla]: su pulsacion llego a Windows, asi que su soltado tambien debe llegar */
 
 /* Lista blanca: texto, numeros, flechas, Espacio, Supr, Mayus y teclado numerico.
    Lo demas (F1-F24, Esc, Tab, Inicio/Fin, menu contextual, multimedia) se traga. */
@@ -30,42 +34,41 @@ static BOOL Permitida(DWORD v)
     return v == VK_OEM_102;
 }
 
-/* Tecla fantasma: se inyecta al soltar Win o Alt para que Windows no tome el toque por abrir un menu */
-static void Fantasma(void)
-{
-    keybd_event(0xE8, 0, 0, 0);
-    keybd_event(0xE8, 0, KEYEVENTF_KEYUP, 0);
-}
-
 static LRESULT CALLBACK Hook(int c, WPARAM w, LPARAM l)
 {
     KBDLLHOOKSTRUCT *k = (KBDLLHOOKSTRUCT *)l;
     DWORD vk;
-    BOOL abajo, ctrl, alt, win, bloquea;
+    BOOL abajo, altgr, ctrl, alt, win, bloquea;
 
-    if (c != HC_ACTION || (k->flags & LLKHF_INJECTED))
+    if (c != HC_ACTION || !g_activo || (k->flags & LLKHF_INJECTED))
         return CallNextHookEx(g_hook, c, w, l);
 
     vk = k->vkCode & 0xFF;
     abajo = (w == WM_KEYDOWN || w == WM_SYSKEYDOWN);
+    if (vk == 0xFF) return 1;
 
-    /* Win y Alt pasan a Windows; al soltarlas se manda la tecla fantasma */
-    if (vk == VK_LWIN || vk == VK_RWIN || vk == VK_MENU || vk == VK_LMENU || vk == VK_RMENU) {
-        if (!abajo) Fantasma();
-        return CallNextHookEx(g_hook, c, w, l);
+    /* Teclas Windows y Alt Izquierdo se absorben sin llegar a Windows para no atascar Win+R / Win+E */
+    if (vk == VK_LWIN || vk == VK_RWIN || vk == VK_LMENU || vk == VK_MENU || (!PERMITIR_ALTGR && vk == VK_RMENU)) {
+        if (vk == VK_LWIN) g_winL = abajo;
+        else if (vk == VK_RWIN) g_winR = abajo;
+        else g_altL = abajo;
+        if (!abajo && pasada[vk]) {
+            pasada[vk] = FALSE;
+            return CallNextHookEx(g_hook, c, w, l);
+        }
+        return 1;
     }
-    /* Ctrl y Mayus pasan siempre */
-    if (vk == VK_SHIFT || vk == VK_LSHIFT || vk == VK_RSHIFT || vk == VK_CONTROL || vk == VK_LCONTROL || vk == VK_RCONTROL)
+    /* AltGr (si esta permitido), Ctrl y Mayus pasan siempre */
+    if (vk == VK_RMENU || vk == VK_SHIFT || vk == VK_LSHIFT || vk == VK_RSHIFT || vk == VK_CONTROL || vk == VK_LCONTROL || vk == VK_RCONTROL)
         return CallNextHookEx(g_hook, c, w, l);
 
-    ctrl = (GetAsyncKeyState(VK_CONTROL) & 0x8000) != 0;
-    alt  = (GetAsyncKeyState(VK_MENU) & 0x8000) != 0;
-    win  = ((GetAsyncKeyState(VK_LWIN) | GetAsyncKeyState(VK_RWIN)) & 0x8000) != 0;
-    if (PERMITIR_ALTGR && GetAsyncKeyState(VK_RMENU) < 0)
-        ctrl = alt = FALSE;
+    altgr = PERMITIR_ALTGR && DOWN(VK_RMENU);
+    ctrl  = !altgr && (DOWN(VK_CONTROL) || DOWN(VK_LCONTROL) || DOWN(VK_RCONTROL));
+    alt   = g_altL || DOWN(VK_LMENU) || (!altgr && DOWN(VK_MENU));
+    win   = g_winL || g_winR || DOWN(VK_LWIN) || DOWN(VK_RWIN);
 
     if (abajo && ctrl && vk == TECLA_SALIDA)
-        ExitProcess(0);   /* salida rapida: no hay nada que restaurar */
+        ExitProcess(0);   /* salida rapida: Windows quita el gancho automaticamente */
 
     /* Soltado: pasa solo si su pulsacion paso */
     if (!abajo) {
@@ -80,7 +83,7 @@ static LRESULT CALLBACK Hook(int c, WPARAM w, LPARAM l)
     if (vk == VK_RETURN || vk == VK_BACK)
         bloquea = ctrl || alt || win;
     else
-        bloquea = ctrl || alt || win || !Permitida(vk);
+        bloquea = ctrl || alt || win || (altgr && vk == VK_SPACE) || !Permitida(vk);
 
     if (bloquea)
         return 1;
@@ -93,16 +96,22 @@ static LRESULT CALLBACK Hook(int c, WPARAM w, LPARAM l)
 static DWORD WINAPI Hilo(LPVOID p)
 {
     MSG m;
+    UINT_PTR tm;
     (void)p;
 
     g_hilo = GetCurrentThreadId();
     SetThreadPriority(GetCurrentThread(), THREAD_PRIORITY_TIME_CRITICAL);
+    memset(pasada, 0, sizeof pasada);
+    g_winL = g_winR = g_altL = FALSE;
+    pasada[VK_LWIN] = DOWN(VK_LWIN);
+    pasada[VK_RWIN] = DOWN(VK_RWIN);
+    pasada[VK_LMENU] = DOWN(VK_LMENU);
     g_hook = SetWindowsHookExA(WH_KEYBOARD_LL, Hook, GetModuleHandle(NULL), 0);
-    SetTimer(NULL, 0, 20000, NULL);
+    tm = SetTimer(NULL, 0, 20000, NULL);
     SetEvent(g_listo);
 
-    while (GetMessage(&m, NULL, 0, 0) > 0) {
-        if (m.message == WM_TIMER) {
+    while (g_hook && g_activo && GetMessage(&m, NULL, 0, 0) > 0) {
+        if (m.message == WM_TIMER && g_activo) {
             HHOOK nuevo = SetWindowsHookExA(WH_KEYBOARD_LL, Hook, GetModuleHandle(NULL), 0);
             if (nuevo) {
                 UnhookWindowsHookEx(g_hook);
@@ -112,17 +121,20 @@ static DWORD WINAPI Hilo(LPVOID p)
             DispatchMessage(&m);
         }
     }
-    if (g_hook) UnhookWindowsHookEx(g_hook);
+    if (tm) KillTimer(NULL, tm);
+    if (g_hook) { UnhookWindowsHookEx(g_hook); g_hook = NULL; }
     return 0;
 }
 
-/* Ctrl+C y Ctrl+Break se ignoran; el resto de cierres siguen su curso normal */
+static void Finalizar(void);
+
+/* Ctrl+C y Ctrl+Break se ignoran; el resto de cierres quitan el gancho y siguen su curso normal */
 static BOOL WINAPI Cierre(DWORD e)
 {
-    return e == CTRL_C_EVENT || e == CTRL_BREAK_EVENT;
+    if (e == CTRL_C_EVENT || e == CTRL_BREAK_EVENT) return TRUE;
+    Finalizar();
+    return FALSE;
 }
-
-static void Finalizar(void);
 
 /* INICIAR: deja la consola lista y activa el gancho. FALSE si no se pudo. */
 static BOOL Iniciar(void)
@@ -131,6 +143,7 @@ static BOOL Iniciar(void)
     HWND w;
     DWORD modo;
 
+    InterlockedExchange(&g_activo, 1);
     SetConsoleCtrlHandler(Cierre, TRUE);
     w = GetConsoleWindow();
     if (w) EnableMenuItem(GetSystemMenu(w, FALSE), SC_CLOSE, MF_GRAYED); /* X de la consola desactivada */
@@ -140,6 +153,8 @@ static BOOL Iniciar(void)
     g_listo = CreateEvent(NULL, FALSE, FALSE, NULL);
     g_th = CreateThread(NULL, 0, Hilo, NULL, 0, NULL);
     WaitForSingleObject(g_listo, 5000);
+    CloseHandle(g_listo);
+    g_listo = NULL;
 
     if (!g_hook) {
         printf("No se pudo activar el bloqueo. Pulsa Enter.\n");
@@ -147,17 +162,20 @@ static BOOL Iniciar(void)
         Finalizar();
         return FALSE;
     }
+    atexit(Finalizar);
     return TRUE;
 }
 
 /* FINALIZAR: quita el gancho y espera a que su hilo termine. Segura de llamar dos veces */
 static void Finalizar(void)
 {
-    if (g_th) {
-        PostThreadMessage(g_hilo, WM_QUIT, 0, 0);
-        WaitForSingleObject(g_th, 3000);
-        CloseHandle(g_th);
-        g_th = NULL;
+    HANDLE th;
+    InterlockedExchange(&g_activo, 0);
+    th = (HANDLE)InterlockedExchangePointer((PVOID volatile *)&g_th, NULL);
+    if (th) {
+        if (g_hilo) PostThreadMessage(g_hilo, WM_QUIT, 0, 0);
+        WaitForSingleObject(th, 3000);
+        CloseHandle(th);
     }
 }
 

@@ -17,7 +17,7 @@ static void limpiar_buffer(void) {
     while ((c = getchar()) != '\n' && c != EOF) {}
 }
 
-static void leer_texto(const char *mensaje, char *destino, size_t tam) {
+static void leer_texto(const char mensaje[], char destino[], size_t tam) {
     while (1) {
         printf("%s", mensaje);
         if (fgets(destino, (int)tam, stdin) != NULL) {
@@ -31,7 +31,7 @@ static void leer_texto(const char *mensaje, char *destino, size_t tam) {
     }
 }
 
-static double leer_temperatura(const char *mensaje) {
+static double leer_temperatura(const char mensaje[]) {
     double temp;
     char extra;
     while (1) {

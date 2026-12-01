@@ -30,7 +30,7 @@
 
 #define PI 3.14159265358979323846
 
-double leerDouble(const char *mensaje) {
+double leerDouble(const char mensaje[]) {
     char buf[32];
     int idx = 0, tienePunto = 0, c;
     while (1) {

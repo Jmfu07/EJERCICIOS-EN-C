@@ -7,7 +7,7 @@
 #include <limits.h>
 #include <conio.h>
 
-static int leer_entero(const char *prompt, int permite_neg, int min, int max)
+static int leer_entero(const char prompt[], int permite_neg, int min, int max)
 {
     char buf[16]; int len, cuenta, i, c, v;
     for (;;) {
@@ -32,33 +32,37 @@ static int leer_entero(const char *prompt, int permite_neg, int min, int max)
             }
         }
         buf[len] = '\0'; putchar('\n');
-        v = (int)strtol(buf, NULL, 10);
+        v = atoi(buf);
         if (v >= min && v <= max) return v;
         printf("  Valor fuera de rango [%d a %d].\n", min, max);
     }
 }
 
-long long potencia(int a, int b, int *overflow)
+static int cabe_en_64bits(int a, int b)
 {
-    long long sub, abs_a;
-    if (!b) return 1;
-    sub = potencia(a, b - 1, overflow);
-    abs_a = (a < 0) ? -(long long)a : (long long)a;
-    if (*overflow || (abs_a > 0 && llabs(sub) > LLONG_MAX / abs_a)) {
-        *overflow = 1;
-        return 0;
+    long long prod = 1, abs_a = (a < 0) ? -(long long)a : (long long)a;
+    int i;
+    for (i = 0; i < b; i++) {
+        if (abs_a > 0 && prod > LLONG_MAX / abs_a) return 0;
+        prod *= abs_a;
     }
-    return (long long)a * sub;
+    return 1;
+}
+
+long long potencia(int a, int b)
+{
+    if (b == 0) return 1;
+    return (long long)a * potencia(a, b - 1);
 }
 
 int main(void)
 {
     int a = leer_entero("Ingrese la base entera a [-100 a 100]: ", 1, -100, 100);
     int b = leer_entero("Ingrese el exponente entero no negativo b [0 a 18]: ", 0, 0, 18);
-    int overflow = 0;
-    long long res = potencia(a, b, &overflow);
-    if (overflow) printf("Aviso: %d^%d excede el limite de long long (64 bits).\n", a, b);
-    else printf("Resultado de %d^%d: %lld\n", a, b, res);
+    if (!cabe_en_64bits(a, b))
+        printf("Aviso: %d^%d excede el limite de long long (64 bits).\n", a, b);
+    else
+        printf("Resultado de %d^%d: %lld\n", a, b, potencia(a, b));
     system("pause");
     return 0;
 }

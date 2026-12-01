@@ -7,21 +7,29 @@
 #include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
-#include <limits.h>
-#include <errno.h>
 
-void leer_cadena_entero(const char *prompt, char *cadena, size_t tam, int *resultado) {
+int es_entero_valido(const char s[]) {
+    int i = 0, digitos = 0;
+    while (s[i] == ' ' || s[i] == '\t') i++;
+    if (s[i] == '+' || s[i] == '-') i++;
+    while (s[i] >= '0' && s[i] <= '9') {
+        digitos++;
+        i++;
+    }
+    while (s[i] == ' ' || s[i] == '\t') i++;
+    return digitos > 0 && digitos <= 9 && s[i] == '\0';
+}
+
+int leer_cadena_entero(const char prompt[], char cadena[], int tam) {
     while (1) {
-        size_t len;
-        char *fin;
-        long valor;
+        int len;
 
         printf("%s", prompt);
-        if (!fgets(cadena, (int)tam, stdin)) {
+        if (!fgets(cadena, tam, stdin)) {
             printf("\nError de lectura.\n");
             exit(1);
         }
-        len = strlen(cadena);
+        len = (int)strlen(cadena);
         while (len > 0 && (cadena[len - 1] == '\n' || cadena[len - 1] == '\r')) {
             cadena[--len] = '\0';
         }
@@ -29,21 +37,11 @@ void leer_cadena_entero(const char *prompt, char *cadena, size_t tam, int *resul
             printf("La cadena no puede estar vacia.\n");
             continue;
         }
-        errno = 0;
-        valor = strtol(cadena, &fin, 10);
-        while (*fin == ' ' || *fin == '\t') {
-            fin++;
-        }
-        if (fin == cadena || *fin != '\0') {
-            printf("La cadena debe representar un numero entero valido.\n");
+        if (!es_entero_valido(cadena)) {
+            printf("La cadena debe representar un numero entero valido (hasta 9 digitos).\n");
             continue;
         }
-        if (errno == ERANGE || valor < INT_MIN || valor > INT_MAX) {
-            printf("El numero esta fuera del rango de un entero estandar (int).\n");
-            continue;
-        }
-        *resultado = atoi(cadena);
-        return;
+        return atoi(cadena);
     }
 }
 
@@ -52,7 +50,7 @@ int main(void) {
     int numero;
 
     printf("=== EJERCICIO 9: CONVERTIR CADENA DE CARACTERES A ENTERO ===\n\n");
-    leer_cadena_entero("Ingrese una cadena numerica entera: ", cadena, sizeof(cadena), &numero);
+    numero = leer_cadena_entero("Ingrese una cadena numerica entera: ", cadena, (int)sizeof(cadena));
 
     printf("\nResultados:\n");
     printf("Cadena de caracteres leida : \"%s\"\n", cadena);

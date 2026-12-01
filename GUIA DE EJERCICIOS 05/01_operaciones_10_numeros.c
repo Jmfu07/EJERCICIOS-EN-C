@@ -34,7 +34,7 @@ static double leer_real(int idx)
         }
     }
     buf[len] = '\0'; putchar('\n');
-    return strtod(buf, NULL);
+    return atof(buf);
 }
 
 int main(void)

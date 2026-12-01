@@ -8,18 +8,18 @@
 #include <stdlib.h>
 #include <string.h>
 
-unsigned char leer_caracter(const char *prompt) {
+unsigned char leer_caracter(const char prompt[]) {
     char buffer[128];
 
     while (1) {
-        size_t len;
+        int len;
 
         printf("%s", prompt);
         if (!fgets(buffer, sizeof(buffer), stdin)) {
             printf("\nError de lectura.\n");
             exit(1);
         }
-        len = strlen(buffer);
+        len = (int)strlen(buffer);
         while (len > 0 && (buffer[len - 1] == '\n' || buffer[len - 1] == '\r')) {
             buffer[--len] = '\0';
         }

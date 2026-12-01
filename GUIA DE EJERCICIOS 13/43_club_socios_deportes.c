@@ -20,7 +20,7 @@ static void limpiar_buffer(void) {
     while ((c = getchar()) != '\n' && c != EOF) {}
 }
 
-static int leer_entero_rango(const char *mensaje, int min, int max) {
+static int leer_entero_rango(const char mensaje[], int min, int max) {
     int valor;
     char extra;
     while (1) {
@@ -35,7 +35,7 @@ static int leer_entero_rango(const char *mensaje, int min, int max) {
     }
 }
 
-static void leer_texto(const char *mensaje, char *destino, size_t tam) {
+static void leer_texto(const char mensaje[], char destino[], size_t tam) {
     while (1) {
         printf("%s", mensaje);
         if (fgets(destino, (int)tam, stdin) != NULL) {
@@ -65,7 +65,7 @@ static int desea_continuar(void) {
 }
 
 int main(void) {
-    const char *nombres_deportes[5] = {
+    const char nombres_deportes[5][20] = {
         "Tenis", "Rugby / Paddle", "Voley", "Hockey", "Futbol"
     };
     int cant_por_deporte[5] = {0, 0, 0, 0, 0};

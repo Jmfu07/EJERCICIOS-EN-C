@@ -17,10 +17,10 @@
 #include <stdlib.h>
 #include <ctype.h>
 
-long leer_cedula(const char *prompt) {
+long leer_cedula(const char prompt[]) {
     char buffer[128];
     long valor;
-    char *fin;
+    int i, digitos;
 
     while (1) {
         printf("%s", prompt);
@@ -28,14 +28,19 @@ long leer_cedula(const char *prompt) {
             printf("\nError de lectura.\n");
             exit(1);
         }
-        valor = strtol(buffer, &fin, 10);
-        while (*fin == ' ' || *fin == '\t') {
-            fin++;
+        i = 0; digitos = 0;
+        while (buffer[i] == ' ' || buffer[i] == '\t') i++;
+        if (buffer[i] == '+' || buffer[i] == '-') i++;
+        while (buffer[i] >= '0' && buffer[i] <= '9') {
+            digitos++;
+            i++;
         }
-        if (fin == buffer || (*fin != '\n' && *fin != '\r' && *fin != '\0')) {
+        while (buffer[i] == ' ' || buffer[i] == '\t') i++;
+        if (digitos == 0 || digitos > 9 || (buffer[i] != '\n' && buffer[i] != '\r' && buffer[i] != '\0')) {
             printf("Entrada invalida. Ingrese un numero de cedula valido (solo digitos).\n");
             continue;
         }
+        valor = atol(buffer);
         if (valor <= 0) {
             printf("El numero de cedula debe ser positivo.\n");
             continue;
@@ -44,10 +49,10 @@ long leer_cedula(const char *prompt) {
     }
 }
 
-int leer_entero(const char *prompt) {
+int leer_entero(const char prompt[]) {
     char buffer[128];
     long valor;
-    char *fin;
+    int i, digitos;
 
     while (1) {
         printf("%s", prompt);
@@ -55,19 +60,24 @@ int leer_entero(const char *prompt) {
             printf("\nError de lectura.\n");
             exit(1);
         }
-        valor = strtol(buffer, &fin, 10);
-        while (*fin == ' ' || *fin == '\t') {
-            fin++;
+        i = 0; digitos = 0;
+        while (buffer[i] == ' ' || buffer[i] == '\t') i++;
+        if (buffer[i] == '+' || buffer[i] == '-') i++;
+        while (buffer[i] >= '0' && buffer[i] <= '9') {
+            digitos++;
+            i++;
         }
-        if (fin == buffer || (*fin != '\n' && *fin != '\r' && *fin != '\0')) {
+        while (buffer[i] == ' ' || buffer[i] == '\t') i++;
+        if (digitos == 0 || digitos > 9 || (buffer[i] != '\n' && buffer[i] != '\r' && buffer[i] != '\0')) {
             printf("Entrada invalida. Ingrese un numero entero para el voto.\n");
             continue;
         }
+        valor = atol(buffer);
         return (int)valor;
     }
 }
 
-char leer_respuesta(const char *prompt) {
+char leer_respuesta(const char prompt[]) {
     char buffer[128];
 
     while (1) {

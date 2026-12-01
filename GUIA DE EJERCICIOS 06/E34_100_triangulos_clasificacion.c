@@ -40,7 +40,7 @@ typedef struct {
     char tipo;
 } TrianguloClasif;
 
-int leerEnteroRango(const char *mensaje, int min, int max) {
+int leerEnteroRango(const char mensaje[], int min, int max) {
     char buf[16];
     int idx, c, val;
     while (1) {
@@ -72,7 +72,7 @@ int leerEnteroRango(const char *mensaje, int min, int max) {
     }
 }
 
-double leerLadoPositivo(const char *mensaje) {
+double leerLadoPositivo(const char mensaje[]) {
     char buf[32];
     int idx, tienePunto, c;
     double val;

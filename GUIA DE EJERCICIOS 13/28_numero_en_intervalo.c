@@ -12,7 +12,7 @@ static void limpiar_buffer(void) {
     while ((c = getchar()) != '\n' && c != EOF) {}
 }
 
-static double leer_double(const char *mensaje) {
+static double leer_double(const char mensaje[]) {
     double valor;
     char extra;
     while (1) {

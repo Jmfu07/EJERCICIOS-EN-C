@@ -23,7 +23,7 @@
 
 #define MAX_TAM 30
 
-int leerEnteroRango(const char *mensaje, int min, int max) {
+int leerEnteroRango(const char mensaje[], int min, int max) {
     char buf[16];
     int idx, c, val;
     while (1) {
@@ -62,7 +62,7 @@ void cargarVector(int v[], int n) {
     }
 }
 
-void mostrarVector(const char *nombre, const int v[], int n) {
+void mostrarVector(const char nombre[], const int v[], int n) {
     int i;
     printf("   %s: [", nombre);
     for (i = 0; i < n; i++) {

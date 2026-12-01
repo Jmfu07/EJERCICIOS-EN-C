@@ -8,7 +8,7 @@
 #include <stdlib.h>
 #include <ctype.h>
 
-char leer_letra_minuscula(const char *prompt) {
+char leer_letra_minuscula(const char prompt[]) {
     char buffer[128];
 
     while (1) {

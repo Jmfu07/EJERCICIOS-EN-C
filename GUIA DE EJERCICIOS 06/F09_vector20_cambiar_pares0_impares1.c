@@ -12,7 +12,7 @@
  *     contabilizando simultaneamente cuantos pares e impares habia.
  *
  * TIPOS DE DATOS UTILIZADOS:
- *   - int : Vector v[20], indices y contadores por puntero.
+ *   - int : Vector v[20], indices y contadores.
  *   - char: Opcion para repetir ejecucion.
  */
 
@@ -30,7 +30,7 @@ void cargarVector(int v[], int n) {
     }
 }
 
-void mostrarVector(const char *titulo, const int v[], int n) {
+void mostrarVector(const char titulo[], const int v[], int n) {
     int i;
     printf("%-28s: [", titulo);
     for (i = 0; i < n; i++) {
@@ -39,19 +39,17 @@ void mostrarVector(const char *titulo, const int v[], int n) {
     printf("]\n");
 }
 
-void transformarParesImpares(int v[], int n, int *pares, int *impares) {
-    int i;
-    *pares = 0;
-    *impares = 0;
+int transformarYContarPares(int v[], int n) {
+    int i, pares = 0;
     for (i = 0; i < n; i++) {
         if (v[i] % 2 == 0) {
             v[i] = 0;
-            (*pares)++;
+            pares++;
         } else {
             v[i] = 1;
-            (*impares)++;
         }
     }
+    return pares;
 }
 
 char leerSiNo(void) {
@@ -84,7 +82,8 @@ int main(void) {
         cargarVector(v, TAM);
         mostrarVector("Vector original (1..10)", v, TAM);
 
-        transformarParesImpares(v, TAM, &pares, &impares);
+        pares = transformarYContarPares(v, TAM);
+        impares = TAM - pares;
         mostrarVector("Vector resultante (0/1)", v, TAM);
 
         printf("\n-> Cantidad de numeros pares   (convertidos a 0): %d\n", pares);

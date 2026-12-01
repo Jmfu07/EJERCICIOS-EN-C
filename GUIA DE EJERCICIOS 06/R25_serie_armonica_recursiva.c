@@ -20,7 +20,7 @@
 #include <stdlib.h>
 #include <conio.h>
 
-int leerNatural(const char *mensaje, int min, int max) {
+int leerNatural(const char mensaje[], int min, int max) {
     char buf[16];
     int idx, c, val;
     while (1) {

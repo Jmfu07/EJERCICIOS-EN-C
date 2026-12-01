@@ -19,7 +19,7 @@ void gotoxy(int x, int y) {
     SetConsoleCursorPosition(GetStdHandle(STD_OUTPUT_HANDLE), coord);
 }
 
-char leer_caracter_visible(const char *prompt) {
+char leer_caracter_visible(const char prompt[]) {
     char buffer[128];
 
     while (1) {

@@ -11,11 +11,10 @@
 #include <stdlib.h>
 #include <string.h>
 #include <ctype.h>
-#include <errno.h>
 
-void leer_cadena_no_vacia(const char *prompt, char *destino, size_t tam) {
+void leer_cadena_no_vacia(const char prompt[], char destino[], int tam) {
     while (1) {
-        size_t i, len;
+        int i, len;
         int tiene_texto = 0;
 
         printf("%s", prompt);
@@ -23,7 +22,7 @@ void leer_cadena_no_vacia(const char *prompt, char *destino, size_t tam) {
             printf("\nError de lectura.\n");
             exit(1);
         }
-        len = strlen(destino);
+        len = (int)strlen(destino);
         while (len > 0 && (destino[len - 1] == '\n' || destino[len - 1] == '\r')) {
             destino[--len] = '\0';
         }
@@ -41,13 +40,13 @@ void leer_cadena_no_vacia(const char *prompt, char *destino, size_t tam) {
     }
 }
 
-void leer_telefono(const char *prompt, char *destino, size_t tam) {
+void leer_telefono(const char prompt[], char destino[], int tam) {
     while (1) {
-        size_t i, len;
+        int i, len;
         int valido = 1, digitos = 0;
 
         leer_cadena_no_vacia(prompt, destino, tam);
-        len = strlen(destino);
+        len = (int)strlen(destino);
         for (i = 0; i < len; i++) {
             unsigned char c = (unsigned char)destino[i];
             if (isdigit(c)) {
@@ -65,10 +64,10 @@ void leer_telefono(const char *prompt, char *destino, size_t tam) {
     }
 }
 
-int leer_entero_positivo(const char *prompt) {
+int leer_entero_positivo(const char prompt[]) {
     char buffer[128];
     long valor;
-    char *fin;
+    int i, digitos;
 
     while (1) {
         printf("%s", prompt);
@@ -76,15 +75,19 @@ int leer_entero_positivo(const char *prompt) {
             printf("\nError de lectura.\n");
             exit(1);
         }
-        errno = 0;
-        valor = strtol(buffer, &fin, 10);
-        while (*fin == ' ' || *fin == '\t') {
-            fin++;
+        i = 0; digitos = 0;
+        while (buffer[i] == ' ' || buffer[i] == '\t') i++;
+        if (buffer[i] == '+' || buffer[i] == '-') i++;
+        while (buffer[i] >= '0' && buffer[i] <= '9') {
+            digitos++;
+            i++;
         }
-        if (errno == ERANGE || fin == buffer || (*fin != '\n' && *fin != '\r' && *fin != '\0')) {
+        while (buffer[i] == ' ' || buffer[i] == '\t') i++;
+        if (digitos == 0 || digitos > 9 || (buffer[i] != '\n' && buffer[i] != '\r' && buffer[i] != '\0')) {
             printf("Entrada invalida. Ingrese una cantidad entera de minutos.\n");
             continue;
         }
+        valor = atol(buffer);
         if (valor <= 0 || valor > 100000000L) {
             printf("La cantidad de minutos debe estar entre 1 y 100000000.\n");
             continue;

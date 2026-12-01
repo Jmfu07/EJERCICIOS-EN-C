@@ -38,17 +38,14 @@ void calcularPromedios(const int v1[], const int v2[], const int v3[], double p[
     }
 }
 
-double hallarMaximo(const double p[], int n, int *posMax) {
-    int i;
-    double max = p[0];
-    *posMax = 0;
+int posicionMaximo(const double p[], int n) {
+    int i, posMax = 0;
     for (i = 1; i < n; i++) {
-        if (p[i] > max) {
-            max = p[i];
-            *posMax = i;
+        if (p[i] > p[posMax]) {
+            posMax = i;
         }
     }
-    return max;
+    return posMax;
 }
 
 void mostrarTabla(const int v1[], const int v2[], const int v3[], const double p[], int n) {
@@ -96,7 +93,8 @@ int main(void) {
         calcularPromedios(v1, v2, v3, p, TAM);
         mostrarTabla(v1, v2, v3, p, TAM);
 
-        maxProm = hallarMaximo(p, TAM, &posMax);
+        posMax = posicionMaximo(p, TAM);
+        maxProm = p[posMax];
         printf("\n-> Valor maximo del vector p: %.2f (en posicion %d)\n", maxProm, posMax + 1);
 
         printf("\nDesea generar otros vectores? (S/N): ");

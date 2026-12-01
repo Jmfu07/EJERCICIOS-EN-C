@@ -36,7 +36,7 @@ typedef struct {
     char tipo;
 } Registro;
 
-int leerEnteroRango(const char *mensaje, int min, int max) {
+int leerEnteroRango(const char mensaje[], int min, int max) {
     char buf[16];
     int idx, c, val;
     while (1) {
