@@ -2,35 +2,33 @@
     "version": "2.0.0",
     "tasks": [
         {
+            "label": "C/C++: compilar archivo activo (debug)",
             "type": "shell",
-            "label": "Auto-configurar Entorno",
-            "command": "powershell",
+            "command": "g++",
             "args": [
-                "-NoProfile",
-                "-ExecutionPolicy",
-                "Bypass",
-                "-File",
-                "${workspaceFolder}\\.vscode\\auto_config.ps1"
-            ],
-            "runOptions": {
-                "runOn": "folderOpen"
-            },
-            "presentation": {
-                "reveal": "silent",
-                "panel": "shared",
-                "close": true
-            },
-            "problemMatcher": []
-        },
-        {
-            "type": "shell",
-            "label": "Compilar (Auto)",
-            "command": "${workspaceFolder}\\.vscode\\compilar.cmd",
-            "args": [
-                "auto",
+                "-g",
+                "-Wall",
+                "-Wextra",
+                "-std=c++17",
+                "-I",
+                "${workspaceFolder}",
                 "${file}",
-                "${fileDirname}\\${fileBasenameNoExtension}.exe"
+                "-o",
+                "${fileDirname}${pathSeparator}${fileBasenameNoExtension}"
             ],
+            "windows": {
+                "args": [
+                    "-g",
+                    "-Wall",
+                    "-Wextra",
+                    "-std=c++17",
+                    "-I",
+                    "${workspaceFolder}",
+                    "${file}",
+                    "-o",
+                    "${fileDirname}${pathSeparator}${fileBasenameNoExtension}.exe"
+                ]
+            },
             "options": {
                 "cwd": "${fileDirname}"
             },
@@ -40,56 +38,107 @@
             "group": {
                 "kind": "build",
                 "isDefault": true
-            }
+            },
+            "detail": "Usa g++ del PATH (TDM-GCC, MSYS2, MinGW-w64, GCC o Clang)"
         },
         {
+            "label": "C: compilar archivo activo (debug)",
             "type": "shell",
-            "label": "Compilar con MSYS2",
-            "command": "${workspaceFolder}\\.vscode\\compilar.cmd",
+            "command": "gcc",
             "args": [
-                "msys2",
+                "-g",
+                "-Wall",
+                "-Wextra",
+                "-std=c11",
+                "-I",
+                "${workspaceFolder}",
                 "${file}",
-                "${fileDirname}\\${fileBasenameNoExtension}.exe"
+                "-o",
+                "${fileDirname}${pathSeparator}${fileBasenameNoExtension}"
             ],
+            "windows": {
+                "args": [
+                    "-g",
+                    "-Wall",
+                    "-Wextra",
+                    "-std=c11",
+                    "-I",
+                    "${workspaceFolder}",
+                    "${file}",
+                    "-o",
+                    "${fileDirname}${pathSeparator}${fileBasenameNoExtension}.exe"
+                ]
+            },
             "options": {
                 "cwd": "${fileDirname}"
             },
             "problemMatcher": [
                 "$gcc"
             ],
-            "group": "build"
+            "group": "build",
+            "detail": "Para archivos .c puros"
         },
         {
+            "label": "C/C++: compilar archivo activo (release)",
             "type": "shell",
-            "label": "Compilar con TDM-GCC",
-            "command": "${workspaceFolder}\\.vscode\\compilar.cmd",
+            "command": "g++",
             "args": [
-                "tdm",
+                "-O2",
+                "-Wall",
+                "-std=c++17",
+                "-I",
+                "${workspaceFolder}",
                 "${file}",
-                "${fileDirname}\\${fileBasenameNoExtension}.exe"
+                "-o",
+                "${fileDirname}${pathSeparator}${fileBasenameNoExtension}"
             ],
+            "windows": {
+                "args": [
+                    "-O2",
+                    "-Wall",
+                    "-std=c++17",
+                    "-I",
+                    "${workspaceFolder}",
+                    "${file}",
+                    "-o",
+                    "${fileDirname}${pathSeparator}${fileBasenameNoExtension}.exe"
+                ]
+            },
             "options": {
                 "cwd": "${fileDirname}"
             },
             "problemMatcher": [
                 "$gcc"
             ],
-            "group": "build"
+            "group": "build",
+            "detail": "Optimizado, sin símbolos de depuración"
         },
         {
+            "label": "C/C++: compilar y ejecutar archivo activo",
             "type": "shell",
-            "label": "Ejecutar en Consola Externa (Sin GDB)",
-            "dependsOn": "Compilar (Auto)",
-            "command": "cmd",
-            "args": [
-                "/c",
-                "start",
-                "\"${fileBasenameNoExtension}\"",
-                "/D",
-                "${fileDirname}",
-                "${fileDirname}\\${fileBasenameNoExtension}.exe"
-            ],
-            "problemMatcher": []
+            "command": "${fileDirname}${pathSeparator}${fileBasenameNoExtension}",
+            "windows": {
+                "type": "process",
+                "command": "cmd.exe",
+                "args": [
+                    "/c",
+                    "start",
+                    "Ejercicio C/C++",
+                    "cmd",
+                    "/k",
+                    "${fileDirname}${pathSeparator}${fileBasenameNoExtension}.exe"
+                ]
+            },
+            "options": {
+                "cwd": "${fileDirname}"
+            },
+            "dependsOn": "C/C++: compilar archivo activo (debug)",
+            "problemMatcher": [],
+            "presentation": {
+                "focus": true,
+                "panel": "dedicated"
+            },
+            "detail": "Windows: abre un cmd externo que queda abierto al terminar. Linux/Mac: terminal integrada"
         }
     ]
 }
