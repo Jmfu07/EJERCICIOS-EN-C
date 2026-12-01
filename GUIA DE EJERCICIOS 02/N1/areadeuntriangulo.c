@@ -5,6 +5,7 @@
 #include <stdlib.h>
 #include <string.h>
 
+
 /* ELABORADO POR JUAN MEDINA 16/08/2026
  * 1.- Escribir un programa en C que calcule el area de un triangulo,
  *     teniendo como datos de entrada la base y la altura.
