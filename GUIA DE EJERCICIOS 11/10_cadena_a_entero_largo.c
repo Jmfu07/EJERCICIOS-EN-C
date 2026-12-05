@@ -7,20 +7,29 @@
 #include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
-#include <errno.h>
 
-void leer_cadena_entero_largo(const char *prompt, char *cadena, size_t tam, long *resultado) {
+int es_entero_largo_valido(const char s[]) {
+    int i = 0, digitos = 0;
+    while (s[i] == ' ' || s[i] == '\t') i++;
+    if (s[i] == '+' || s[i] == '-') i++;
+    while (s[i] >= '0' && s[i] <= '9') {
+        digitos++;
+        i++;
+    }
+    while (s[i] == ' ' || s[i] == '\t') i++;
+    return digitos > 0 && digitos <= 9 && s[i] == '\0';
+}
+
+long leer_cadena_entero_largo(const char prompt[], char cadena[], int tam) {
     while (1) {
-        size_t len;
-        char *fin;
-        long valor;
+        int len;
 
         printf("%s", prompt);
-        if (!fgets(cadena, (int)tam, stdin)) {
+        if (!fgets(cadena, tam, stdin)) {
             printf("\nError de lectura.\n");
             exit(1);
         }
-        len = strlen(cadena);
+        len = (int)strlen(cadena);
         while (len > 0 && (cadena[len - 1] == '\n' || cadena[len - 1] == '\r')) {
             cadena[--len] = '\0';
         }
@@ -28,21 +37,11 @@ void leer_cadena_entero_largo(const char *prompt, char *cadena, size_t tam, long
             printf("La cadena no puede estar vacia.\n");
             continue;
         }
-        errno = 0;
-        valor = strtol(cadena, &fin, 10);
-        while (*fin == ' ' || *fin == '\t') {
-            fin++;
-        }
-        if (fin == cadena || *fin != '\0') {
-            printf("La cadena debe representar un numero entero largo valido.\n");
+        if (!es_entero_largo_valido(cadena)) {
+            printf("La cadena debe representar un numero entero largo valido (hasta 9 digitos).\n");
             continue;
         }
-        if (errno == ERANGE) {
-            printf("El numero esta fuera del rango de un entero largo (long).\n");
-            continue;
-        }
-        *resultado = valor;
-        return;
+        return atol(cadena);
     }
 }
 
@@ -51,8 +50,8 @@ int main(void) {
     long numero_largo;
 
     printf("=== EJERCICIO 10: CONVERTIR CADENA DE CARACTERES A ENTERO LARGO ===\n\n");
-    leer_cadena_entero_largo("Ingrese una cadena numerica para convertir a entero largo: ",
-                             cadena, sizeof(cadena), &numero_largo);
+    numero_largo = leer_cadena_entero_largo("Ingrese una cadena numerica para convertir a entero largo: ",
+                                            cadena, (int)sizeof(cadena));
 
     printf("\nResultados:\n");
     printf("Cadena de caracteres leida      : \"%s\"\n", cadena);

@@ -34,7 +34,7 @@ void multiplicarMatrizVector(int m[4][4], int v[4], int r[4]) {
     }
 }
 
-void mostrarVectorColumna(const char *titulo, int v[4]) {
+void mostrarVectorColumna(const char titulo[], int v[4]) {
     int i;
     printf("\n%s:\n", titulo);
     for (i = 0; i < 4; i++) {

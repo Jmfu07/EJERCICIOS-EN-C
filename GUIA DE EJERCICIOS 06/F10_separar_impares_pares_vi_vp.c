@@ -33,22 +33,29 @@ void cargarVector(int v[], int n) {
     }
 }
 
-void separarImparesPares(const int v[], int n, int vi[], int *cantI, int vp[], int *cantP) {
-    int i;
-    *cantI = 0;
-    *cantP = 0;
+int separarImpares(const int v[], int n, int vi[]) {
+    int i, cantI = 0;
     for (i = 0; i < n; i++) {
         if (v[i] % 2 != 0) {
-            vi[*cantI] = v[i];
-            (*cantI)++;
-        } else {
-            vp[*cantP] = v[i];
-            (*cantP)++;
+            vi[cantI] = v[i];
+            cantI++;
         }
     }
+    return cantI;
 }
 
-void mostrarVector(const char *nombre, const int vec[], int cantidad) {
+int separarPares(const int v[], int n, int vp[]) {
+    int i, cantP = 0;
+    for (i = 0; i < n; i++) {
+        if (v[i] % 2 == 0) {
+            vp[cantP] = v[i];
+            cantP++;
+        }
+    }
+    return cantP;
+}
+
+void mostrarVector(const char nombre[], const int vec[], int cantidad) {
     int i;
     printf("   %-18s (%2d elem.): [", nombre, cantidad);
     for (i = 0; i < cantidad; i++) {
@@ -85,7 +92,8 @@ int main(void) {
         printf("==========================================================\n\n");
 
         cargarVector(v, TAM);
-        separarImparesPares(v, TAM, vi, &cantI, vp, &cantP);
+        cantI = separarImpares(v, TAM, vi);
+        cantP = separarPares(v, TAM, vp);
 
         mostrarVector("Vector original v", v, TAM);
         mostrarVector("Vector impares vi", vi, cantI);

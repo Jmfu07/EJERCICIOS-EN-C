@@ -18,9 +18,9 @@
 #include <ctype.h>
 #include <math.h>
 
-void leer_cadena_no_vacia(const char *prompt, char *destino, size_t tam) {
+void leer_cadena_no_vacia(const char prompt[], char destino[], int tam) {
     while (1) {
-        size_t i, len;
+        int i, len;
         int tiene_texto = 0;
 
         printf("%s", prompt);
@@ -28,7 +28,7 @@ void leer_cadena_no_vacia(const char *prompt, char *destino, size_t tam) {
             printf("\nError de lectura.\n");
             exit(1);
         }
-        len = strlen(destino);
+        len = (int)strlen(destino);
         while (len > 0 && (destino[len - 1] == '\n' || destino[len - 1] == '\r')) {
             destino[--len] = '\0';
         }
@@ -46,10 +46,10 @@ void leer_cadena_no_vacia(const char *prompt, char *destino, size_t tam) {
     }
 }
 
-int leer_entero(const char *prompt) {
+int leer_entero(const char prompt[]) {
     char buffer[128];
     long valor;
-    char *fin;
+    int i, digitos;
 
     while (1) {
         printf("%s", prompt);
@@ -57,22 +57,27 @@ int leer_entero(const char *prompt) {
             printf("\nError de lectura.\n");
             exit(1);
         }
-        valor = strtol(buffer, &fin, 10);
-        while (*fin == ' ' || *fin == '\t') {
-            fin++;
+        i = 0; digitos = 0;
+        while (buffer[i] == ' ' || buffer[i] == '\t') i++;
+        if (buffer[i] == '+' || buffer[i] == '-') i++;
+        while (buffer[i] >= '0' && buffer[i] <= '9') {
+            digitos++;
+            i++;
         }
-        if (fin == buffer || (*fin != '\n' && *fin != '\r' && *fin != '\0')) {
+        while (buffer[i] == ' ' || buffer[i] == '\t') i++;
+        if (digitos == 0 || digitos > 9 || (buffer[i] != '\n' && buffer[i] != '\r' && buffer[i] != '\0')) {
             printf("Entrada invalida. Ingrese un numero entero.\n");
             continue;
         }
+        valor = atol(buffer);
         return (int)valor;
     }
 }
 
-double leer_real(const char *prompt) {
+double leer_real(const char prompt[]) {
     char buffer[128];
     double valor;
-    char *fin;
+    int i, digitos, puntos;
 
     while (1) {
         printf("%s", prompt);
@@ -80,19 +85,25 @@ double leer_real(const char *prompt) {
             printf("\nError de lectura.\n");
             exit(1);
         }
-        valor = strtod(buffer, &fin);
-        while (*fin == ' ' || *fin == '\t') {
-            fin++;
+        i = 0; digitos = 0; puntos = 0;
+        while (buffer[i] == ' ' || buffer[i] == '\t') i++;
+        if (buffer[i] == '+' || buffer[i] == '-') i++;
+        while ((buffer[i] >= '0' && buffer[i] <= '9') || buffer[i] == '.' || buffer[i] == ',') {
+            if (buffer[i] == '.' || buffer[i] == ',') { buffer[i] = '.'; puntos++; }
+            else digitos++;
+            i++;
         }
-        if (fin == buffer || (*fin != '\n' && *fin != '\r' && *fin != '\0')) {
+        while (buffer[i] == ' ' || buffer[i] == '\t') i++;
+        if (digitos == 0 || puntos > 1 || (buffer[i] != '\n' && buffer[i] != '\r' && buffer[i] != '\0')) {
             printf("Entrada invalida. Ingrese un numero valido.\n");
             continue;
         }
+        valor = atof(buffer);
         return valor;
     }
 }
 
-char leer_sexo(const char *prompt) {
+char leer_sexo(const char prompt[]) {
     char buffer[128];
 
     while (1) {

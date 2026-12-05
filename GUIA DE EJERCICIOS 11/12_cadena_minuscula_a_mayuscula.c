@@ -9,9 +9,9 @@
 #include <string.h>
 #include <ctype.h>
 
-void leer_cadena_minuscula(const char *prompt, char *destino, size_t tam) {
+void leer_cadena_minuscula(const char prompt[], char destino[], int tam) {
     while (1) {
-        size_t i, len;
+        int i, len;
         int tiene_letra = 0;
         int tiene_mayuscula = 0;
 
@@ -20,7 +20,7 @@ void leer_cadena_minuscula(const char *prompt, char *destino, size_t tam) {
             printf("\nError de lectura.\n");
             exit(1);
         }
-        len = strlen(destino);
+        len = (int)strlen(destino);
         while (len > 0 && (destino[len - 1] == '\n' || destino[len - 1] == '\r')) {
             destino[--len] = '\0';
         }

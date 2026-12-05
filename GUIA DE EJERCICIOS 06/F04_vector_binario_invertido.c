@@ -25,7 +25,7 @@
 
 #define MAX_TAM 20
 
-int leerEnteroRango(const char *mensaje, int min, int max) {
+int leerEnteroRango(const char mensaje[], int min, int max) {
     char buf[16];
     int idx, c, val;
     while (1) {
@@ -98,7 +98,7 @@ void invertirOrden(const int orig[], int dest[], int n) {
     }
 }
 
-void mostrarVector(const char *titulo, const int v[], int n) {
+void mostrarVector(const char titulo[], const int v[], int n) {
     int i;
     printf("%-36s: [", titulo);
     for (i = 0; i < n; i++) {

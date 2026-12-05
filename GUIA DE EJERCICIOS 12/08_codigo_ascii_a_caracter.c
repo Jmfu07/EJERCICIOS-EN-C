@@ -8,10 +8,10 @@
 #include <stdlib.h>
 #include <ctype.h>
 
-int leer_codigo_ascii(const char *prompt) {
+int leer_codigo_ascii(const char prompt[]) {
     char buffer[128];
     long valor;
-    char *fin;
+    int i, digitos;
 
     while (1) {
         printf("%s", prompt);
@@ -19,14 +19,19 @@ int leer_codigo_ascii(const char *prompt) {
             printf("\nError de lectura.\n");
             exit(1);
         }
-        valor = strtol(buffer, &fin, 10);
-        while (*fin == ' ' || *fin == '\t') {
-            fin++;
+        i = 0; digitos = 0;
+        while (buffer[i] == ' ' || buffer[i] == '\t') i++;
+        if (buffer[i] == '+' || buffer[i] == '-') i++;
+        while (buffer[i] >= '0' && buffer[i] <= '9') {
+            digitos++;
+            i++;
         }
-        if (fin == buffer || (*fin != '\n' && *fin != '\r' && *fin != '\0')) {
+        while (buffer[i] == ' ' || buffer[i] == '\t') i++;
+        if (digitos == 0 || digitos > 9 || (buffer[i] != '\n' && buffer[i] != '\r' && buffer[i] != '\0')) {
             printf("Entrada invalida. Ingrese un numero entero.\n");
             continue;
         }
+        valor = atol(buffer);
         if (valor < 0 || valor > 255) {
             printf("El codigo ASCII debe estar comprendido entre 0 y 255.\n");
             continue;

@@ -35,7 +35,7 @@ static double leer_nota(int num)
             }
         }
         buf[len] = '\0'; putchar('\n');
-        v = strtod(buf, NULL);
+        v = atof(buf);
         if (v >= 0.0 && v <= 20.0) return v;
         printf("  Nota fuera de rango (0 a 20).\n");
     }

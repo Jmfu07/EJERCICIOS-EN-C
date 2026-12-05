@@ -33,7 +33,7 @@ static int leer_legajo(void) {
     }
 }
 
-static void leer_texto(const char *mensaje, char *destino, size_t tam) {
+static void leer_texto(const char mensaje[], char destino[], size_t tam) {
     while (1) {
         printf("%s", mensaje);
         if (fgets(destino, (int)tam, stdin) != NULL) {

@@ -6,7 +6,7 @@
 #include <stdlib.h>
 #include <conio.h>
 
-static int leer_rango(const char *prompt, int min, int max)
+static int leer_rango(const char prompt[], int min, int max)
 {
     char buf[8]; int len, c, v;
     for (;;) {
@@ -20,7 +20,7 @@ static int leer_rango(const char *prompt, int min, int max)
             if (c >= '0' && c <= '9' && len < 2) { buf[len++] = (char)c; putchar(c); }
         }
         buf[len] = '\0'; putchar('\n');
-        v = (int)strtol(buf, NULL, 10);
+        v = (int)atol(buf);
         if (v >= min && v <= max) return v;
         printf("  Valor fuera de rango (%d a %d).\n", min, max);
     }

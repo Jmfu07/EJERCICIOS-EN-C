@@ -12,7 +12,7 @@ static void limpiar_buffer(void) {
     while ((c = getchar()) != '\n' && c != EOF) {}
 }
 
-static int leer_natural(const char *mensaje) {
+static int leer_natural(const char mensaje[]) {
     int valor;
     char extra;
     while (1) {

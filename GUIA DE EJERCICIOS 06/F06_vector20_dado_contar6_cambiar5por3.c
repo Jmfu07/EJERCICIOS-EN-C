@@ -30,7 +30,7 @@ void cargarDado(int v[], int n) {
     }
 }
 
-void mostrarVector(const char *titulo, const int v[], int n) {
+void mostrarVector(const char titulo[], const int v[], int n) {
     int i;
     printf("%-34s: [", titulo);
     for (i = 0; i < n; i++) {

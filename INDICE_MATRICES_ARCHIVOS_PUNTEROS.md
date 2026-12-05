@@ -4,7 +4,7 @@ Este documento reúne **todos** los ejercicios del repositorio correspondientes 
 
 ---
 
-## 1. ARCHIVOS (`FILE *`, texto, CSV y binarios) — 14 ejercicios
+## 1. ARCHIVOS (`FILE *`, texto, CSV y binarios) — 13 ejercicios
 
 ### `GUIA DE EJERCICIOS 16 - ARCHIVOS/` (10 ejercicios dedicados)
 1. `01_crear_leer_agregar_texto.c` — Crear/sobrescribir (`"w"`), agregar (`"a"`) y leer (`"r"`) líneas de texto.
@@ -18,11 +18,10 @@ Este documento reúne **todos** los ejercicios del repositorio correspondientes 
 9. `09_notas_alumnos_reporte_archivo.c` — Lectura de notas desde archivo, estadísticas y exportación de tabla formateada `.txt`.
 10. `10_cifrado_cesar_archivos.c` — Cifrado y descifrado César carácter a carácter sobre archivos de texto.
 
-### Otros ejercicios con manejo de archivos en el repositorio (4 ejercicios)
+### Otros ejercicios con manejo de archivos en el repositorio (3 ejercicios)
 11. `LENGUAJES/LENGUAJES DE PROGRAMACION ARCHIVOS.c` — Fusión AND/OR/XOR de dos ficheros de enteros con validación y bloqueo Win32 (`a.txt`, `b.txt`, `c.txt`).
 12. `GUIA DE EJERCICIOS 14/03_manejo_archivos_texto.c` — Lectura a arreglo dinámico `char **`, escritura, conteo de líneas y búsqueda de palabras.
 13. `GUIA DE EJERCICIOS 07/08_laberinto_backtracking.c` — Carga/generación de laberinto desde `laberinto.txt` y resolución con backtracking.
-14. `GUIA DE EJERCICIOS 04/N6/notade20alumnosmodificables.c` — Gestión de 20 alumnos con exportación de tabla formateada a `alumnos.txt`.
 
 ---
 

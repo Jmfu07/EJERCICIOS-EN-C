@@ -49,7 +49,7 @@ void mostrarTresMatrices(int m1[4][4], int m2[4][4], int m3[4][4]) {
     }
 }
 
-void sumarYMostrar(const char *etiqueta, int a[4][4], int b[4][4]) {
+void sumarYMostrar(const char etiqueta[], int a[4][4], int b[4][4]) {
     int r[4][4];
     int i, j;
     for (i = 0; i < 4; i++) {

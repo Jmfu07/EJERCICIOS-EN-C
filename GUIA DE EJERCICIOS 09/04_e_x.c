@@ -6,7 +6,7 @@
 #include <stdlib.h>
 #include <conio.h>
 
-static double leer_real(const char *prompt)
+static double leer_real(const char prompt[])
 {
     char buf[20];
     int len = 0, hay_punto = 0, cuenta = 0, i, c;
@@ -34,10 +34,10 @@ static double leer_real(const char *prompt)
         }
     }
     buf[len] = '\0'; putchar('\n');
-    return strtod(buf, NULL);
+    return atof(buf);
 }
 
-static int leer_entero_pos(const char *prompt, int min, int max)
+static int leer_entero_pos(const char prompt[], int min, int max)
 {
     char buf[8]; int len, c, v;
     for (;;) {
@@ -53,7 +53,7 @@ static int leer_entero_pos(const char *prompt, int min, int max)
             }
         }
         buf[len] = '\0'; putchar('\n');
-        v = (int)strtol(buf, NULL, 10);
+        v = (int)atol(buf);
         if (v >= min && v <= max) return v;
     }
 }

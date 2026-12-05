@@ -12,7 +12,7 @@ static void limpiar_buffer(void) {
     while ((c = getchar()) != '\n' && c != EOF) {}
 }
 
-static int leer_rango(const char *msg, int min, int max) {
+static int leer_rango(const char msg[], int min, int max) {
     int v;
     for (;;) {
         printf("%s [%d a %d]: ", msg, min, max);

@@ -50,7 +50,7 @@ void extraerFila(int m[4][4], int fila, int v[4]) {
     }
 }
 
-void mostrarVector(const char *nombre, const int v[4]) {
+void mostrarVector(const char nombre[], const int v[4]) {
     int j;
     printf("   %s: [", nombre);
     for (j = 0; j < 4; j++) {

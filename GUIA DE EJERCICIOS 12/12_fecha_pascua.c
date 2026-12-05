@@ -15,10 +15,10 @@
 #include <stdio.h>
 #include <stdlib.h>
 
-int leer_anio(const char *prompt) {
+int leer_anio(const char prompt[]) {
     char buffer[128];
     long valor;
-    char *fin;
+    int i, digitos;
 
     while (1) {
         printf("%s", prompt);
@@ -26,14 +26,19 @@ int leer_anio(const char *prompt) {
             printf("\nError de lectura.\n");
             exit(1);
         }
-        valor = strtol(buffer, &fin, 10);
-        while (*fin == ' ' || *fin == '\t') {
-            fin++;
+        i = 0; digitos = 0;
+        while (buffer[i] == ' ' || buffer[i] == '\t') i++;
+        if (buffer[i] == '+' || buffer[i] == '-') i++;
+        while (buffer[i] >= '0' && buffer[i] <= '9') {
+            digitos++;
+            i++;
         }
-        if (fin == buffer || (*fin != '\n' && *fin != '\r' && *fin != '\0')) {
+        while (buffer[i] == ' ' || buffer[i] == '\t') i++;
+        if (digitos == 0 || digitos > 9 || (buffer[i] != '\n' && buffer[i] != '\r' && buffer[i] != '\0')) {
             printf("Entrada invalida. Ingrese un ano valido.\n");
             continue;
         }
+        valor = atol(buffer);
         if (valor < 1583 || valor > 9999) {
             printf("Ingrese un ano del calendario Gregoriano entre 1583 y 9999.\n");
             continue;

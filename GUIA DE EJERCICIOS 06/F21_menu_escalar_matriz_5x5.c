@@ -29,7 +29,7 @@
 #include <math.h>
 #include <conio.h>
 
-double leerEscalar(const char *mensaje, int permitirCero) {
+double leerEscalar(const char mensaje[], int permitirCero) {
     char buf[32];
     int idx, tienePunto, c;
     double val;

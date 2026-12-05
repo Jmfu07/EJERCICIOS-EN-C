@@ -6,7 +6,7 @@
 #include <stdlib.h>
 #include <conio.h>
 
-static double leer_decimal_pos(const char *prompt)
+static double leer_decimal_pos(const char prompt[])
 {
     char buf[20]; int len = 0, hay_punto = 0, cuenta = 0, i, c;
     printf("%s", prompt);
@@ -31,7 +31,7 @@ static double leer_decimal_pos(const char *prompt)
         }
     }
     buf[len] = '\0'; putchar('\n');
-    return strtod(buf, NULL);
+    return atof(buf);
 }
 
 void bin_entera(unsigned int n)

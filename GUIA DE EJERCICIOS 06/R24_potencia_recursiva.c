@@ -20,7 +20,7 @@
 #include <limits.h>
 #include <conio.h>
 
-int leerNatural(const char *mensaje, int min, int max) {
+int leerNatural(const char mensaje[], int min, int max) {
     char buf[16];
     int idx, c, val;
     while (1) {
@@ -52,20 +52,24 @@ int leerNatural(const char *mensaje, int min, int max) {
     }
 }
 
-unsigned long long potencia(int a, int b, int *overflow) {
-    unsigned long long sub;
+int cabeEn64Bits(int a, int b) {
+    unsigned long long prod = 1ULL;
+    int i;
+    for (i = 0; i < b; i++) {
+        if (a > 0 && prod > ULLONG_MAX / (unsigned long long)a) return 0;
+        prod *= (unsigned long long)a;
+    }
+    return 1;
+}
+
+unsigned long long potencia(int a, int b) {
     if (b == 0) {
         return 1ULL;
     }
     if (b == 1) {
         return (unsigned long long)a;
     }
-    sub = potencia(a, b - 1, overflow);
-    if (*overflow || (a > 0 && sub > ULLONG_MAX / (unsigned long long)a)) {
-        *overflow = 1;
-        return 0ULL;
-    }
-    return (unsigned long long)a * sub;
+    return (unsigned long long)a * potencia(a, b - 1);
 }
 
 char leerSiNo(void) {
@@ -95,14 +99,10 @@ int main(void) {
         a = leerNatural("Ingrese la base natural (a)", 1, 100);
         b = leerNatural("Ingrese el exponente natural (b)", 1, 18);
 
-        {
-            int overflow = 0;
-            unsigned long long res = potencia(a, b, &overflow);
-            if (overflow)
-                printf("\n-> [Aviso] %d ^ %d supera el limite de unsigned long long (%.4e aprox).\n", a, b, 1.8446744e19);
-            else
-                printf("\n-> Resultado recursivo: %d ^ %d = %llu\n", a, b, res);
-        }
+        if (!cabeEn64Bits(a, b))
+            printf("\n-> [Aviso] %d ^ %d supera el limite de unsigned long long (%.4e aprox).\n", a, b, 1.8446744e19);
+        else
+            printf("\n-> Resultado recursivo: %d ^ %d = %llu\n", a, b, potencia(a, b));
 
         printf("\nDesea calcular otra potencia? (S/N): ");
         repetir = leerSiNo();

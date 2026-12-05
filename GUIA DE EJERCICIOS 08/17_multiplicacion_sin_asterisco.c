@@ -6,7 +6,7 @@
 #include <stdlib.h>
 #include <conio.h>
 
-static int leer_entero(const char *prompt)
+static int leer_entero(const char prompt[])
 {
     char buf[16]; int len = 0, cuenta = 0, i, c;
     printf("%s", prompt);
@@ -29,7 +29,7 @@ static int leer_entero(const char *prompt)
         }
     }
     buf[len] = '\0'; putchar('\n');
-    return (int)strtol(buf, NULL, 10);
+    return (int)atol(buf);
 }
 
 long long mult(long long a, long long b)

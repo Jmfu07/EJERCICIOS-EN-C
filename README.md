@@ -48,7 +48,7 @@ gcc -Wall -Wextra -static-libgcc archivo.c -o archivo.exe -lm
 
 ## Plantillas de validación (`PLANTILLAS_VALIDACIONES/`)
 
-- **`PLANTILLA_VALIDACIONES.c`**: plantilla base que uso cuando necesito bloquear atajos de Windows (`Win+L`, `Ctrl+Alt+Supr`, `Alt+Tab`, `Alt+F4`, `Ctrl+C/V/X`, `F1-F24`, `Esc`, `QuickEdit`) en la misma consola, dejando activos los símbolos y `AltGr`, junto con lectura tecla por tecla (`_getch`) con límites por `#define` donde `-`, `.` y `,` no cuentan como dígito, validación de rangos y menús sin Enter. Sin `struct`.
+- **`PLANTILLA_VALIDACIONES.c`**: plantilla corta y multi-Windows (Home/Pro/Enterprise, 32 y 64 bits) para bloquear atajos del sistema y de Xbox (`Win+L`, `Win+G`, `Win+R`, `Win+E`, `Ctrl+Alt+Supr`, `Alt+Tab`, `Alt+F4`, `Ctrl+C/V/X`, `F1-F24`, `Esc`, `QuickEdit`) restaurando los valores originales del registro al cerrar, dejando activos los símbolos y `AltGr`, e incluyendo las validaciones carácter por carácter (`_getch`) sin `struct`, sin `enum` y sin punteros.
 - **`VALIDACIONDETECLADOSIMPLE.c`**: versión ligera del bloqueo de teclado sin tocar el registro de Windows ni pedir administrador.
 
 ---
@@ -60,7 +60,7 @@ gcc -Wall -Wextra -static-libgcc archivo.c -o archivo.exe -lm
 | `GUIA DE EJERCICIOS 01/` | 5 | `ejercicios 1.pdf` | Elecciones (Pedro, María y Juan), cuenta corriente BFC (dos versiones), clasificación de maratón y jornal diario. |
 | `GUIA DE EJERCICIOS 02/` | 10 | `ejercicios 2.pdf` | Área de triángulo, venta al mayor por docenas, IMC, salario con horas extras, días transcurridos en 2013, par/impar, ángulos, tipos de triángulo, notas (0–10) y año bisiesto. |
 | `GUIA DE EJERCICIOS 03/` | 12 | `ejercicios 3.pdf` | Variables, tipos de datos, operadores, cálculo de edad, interés simple/compuesto, triángulo rectángulo, perímetro, módulo, segundos a minutos, intercambio y cambio de divisas. |
-| `GUIA DE EJERCICIOS 04/` | 19 | `ejercicios de matrices.pdf` | 19 ejercicios de vectores y matrices (ajedrez, notas de 20 alumnos con archivo, cursos, primos, diagonales 20×20, pares/impares, vendedores 18×10, asientos de cine 25×4, conteo de letras). |
+| `GUIA DE EJERCICIOS 04/` | 19 | `ejercicios de matrices.pdf` | 19 ejercicios de vectores y matrices (ajedrez, notas de 20 alumnos, cursos, primos, diagonales 20×20, pares/impares, vendedores 18×10, asientos de cine 25×4, conteo de letras). |
 | `GUIA DE EJERCICIOS 05/` | 9 | `ejercicios matriecs 2.pdf` | Operaciones con arreglos, ordenamiento, tablero de ajedrez, matriz 10×10, transpuesta 3×3, invertir cadena y contar vocales. |
 | `GUIA DE EJERCICIOS 06/` | 55 | `ejercicios que pedira en clases ... algunos.pdf` | Guía larga de clase: matrices (`34`–`57`), funciones con menús (`F1`–`F21`), recursividad (`R23`–`R26`) y estructuras (`E27`–`E34`). |
 | `GUIA DE EJERCICIOS 07/` | 12 | `ejecricios en c avanzados.pdf` | Ejercicios avanzados con punteros, recursividad y matrices dinámicas (RLE, rotación por anillos, árbol de decisiones, permutaciones, evaluador de expresiones, ecosistema, laberinto con backtracking, determinantes, mapa de calor y cifrado zigzag). |

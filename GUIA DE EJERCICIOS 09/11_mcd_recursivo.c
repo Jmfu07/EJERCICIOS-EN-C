@@ -6,7 +6,7 @@
 #include <stdlib.h>
 #include <conio.h>
 
-static int leer_entero_pos(const char *prompt)
+static int leer_entero_pos(const char prompt[])
 {
     char buf[16];
     int len = 0, c;
@@ -21,7 +21,7 @@ static int leer_entero_pos(const char *prompt)
         }
     }
     buf[len] = '\0'; putchar('\n');
-    return (int)strtol(buf, NULL, 10);
+    return (int)atol(buf);
 }
 
 int mcd(int x, int y)

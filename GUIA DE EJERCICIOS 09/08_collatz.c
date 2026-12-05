@@ -6,7 +6,7 @@
 #include <stdlib.h>
 #include <conio.h>
 
-static long long leer_entero_pos(const char *prompt)
+static long long leer_entero_pos(const char prompt[])
 {
     char buf[16];
     int len = 0, c;

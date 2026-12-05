@@ -6,7 +6,7 @@
 #include <stdlib.h>
 #include <conio.h>
 
-static unsigned int leer_natural(const char *prompt, unsigned int max)
+static unsigned int leer_natural(const char prompt[], unsigned int max)
 {
     char buf[8];
     int len, c;

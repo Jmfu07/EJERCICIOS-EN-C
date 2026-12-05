@@ -6,7 +6,7 @@
 #include <stdlib.h>
 #include <conio.h>
 
-static int leer_entero(const char *prompt, int permite_neg, int min, int max)
+static int leer_entero(const char prompt[], int permite_neg, int min, int max)
 {
     char buf[16]; int len, cuenta, i, c, v;
     for (;;) {
@@ -31,7 +31,7 @@ static int leer_entero(const char *prompt, int permite_neg, int min, int max)
             }
         }
         buf[len] = '\0'; putchar('\n');
-        v = (int)strtol(buf, NULL, 10);
+        v = (int)atol(buf);
         if (v >= min && v <= max) return v;
         printf("  Valor fuera de rango [%d a %d].\n", min, max);
     }

@@ -32,7 +32,7 @@ typedef struct {
     double fx;
 } PuntoFuncion;
 
-int leerEnteroRango(const char *mensaje, int min, int max) {
+int leerEnteroRango(const char mensaje[], int min, int max) {
     char buf[16];
     int idx, c, val;
     while (1) {
@@ -83,7 +83,7 @@ void ordenarDescendentePorX(PuntoFuncion v[], int n) {
     }
 }
 
-void mostrarTabla(const char *titulo, const PuntoFuncion v[], int n) {
+void mostrarTabla(const char titulo[], const PuntoFuncion v[], int n) {
     int i;
     printf("\n%s:\n", titulo);
     printf("   #  |     X      |   f(X) = cos(X)^2 - 3X\n");

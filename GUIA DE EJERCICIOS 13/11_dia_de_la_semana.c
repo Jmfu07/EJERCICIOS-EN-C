@@ -47,7 +47,7 @@ static int desea_continuar(void) {
 }
 
 int main(void) {
-    const char *dias[] = {
+    const char dias[7][12] = {
         "Lunes", "Martes", "Miercoles", "Jueves", "Viernes", "Sabado", "Domingo"
     };
 

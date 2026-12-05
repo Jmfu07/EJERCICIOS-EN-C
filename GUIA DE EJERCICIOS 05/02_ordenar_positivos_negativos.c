@@ -30,7 +30,7 @@ static int leer_entero(int idx)
         }
     }
     buf[len] = '\0'; putchar('\n');
-    return (int)strtol(buf, NULL, 10);
+    return (int)atol(buf);
 }
 
 int main(void)

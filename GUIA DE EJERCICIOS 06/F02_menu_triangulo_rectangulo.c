@@ -26,7 +26,7 @@
 #include <math.h>
 #include <conio.h>
 
-double leerDoublePositivo(const char *mensaje) {
+double leerDoublePositivo(const char mensaje[]) {
     char buf[32];
     int idx, tienePunto, c;
     double val;

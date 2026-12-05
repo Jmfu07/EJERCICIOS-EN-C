@@ -25,6 +25,7 @@
 
 #include <stdio.h>
 #include <stdlib.h>
+#include <string.h>
 #include <ctype.h>
 #include <conio.h>
 
@@ -37,7 +38,7 @@ typedef struct {
     double superficie;
 } Pais;
 
-int leerEnteroRango(const char *mensaje, int min, int max) {
+int leerEnteroRango(const char mensaje[], int min, int max) {
     char buf[16];
     int idx, c, val;
     while (1) {
@@ -69,7 +70,7 @@ int leerEnteroRango(const char *mensaje, int min, int max) {
     }
 }
 
-long long leerPoblacion(const char *mensaje) {
+long long leerPoblacion(const char mensaje[]) {
     char buf[20];
     int idx, c;
     long long val;
@@ -102,7 +103,7 @@ long long leerPoblacion(const char *mensaje) {
     }
 }
 
-double leerSuperficie(const char *mensaje) {
+double leerSuperficie(const char mensaje[]) {
     char buf[32];
     int idx, tienePunto, c;
     double val;
@@ -158,27 +159,29 @@ char leerContinente(void) {
     }
 }
 
-const char *nombreContinente(char c) {
+void obtenerContinente(char c, char dest[]) {
     switch (c) {
-        case 'a': return "America";
-        case 'b': return "Asia";
-        case 'c': return "Africa";
-        case 'e': return "Europa";
-        case 'o': return "Oceania";
-        default : return "Desconocido";
+        case 'a': strcpy(dest, "America");     break;
+        case 'b': strcpy(dest, "Asia");        break;
+        case 'c': strcpy(dest, "Africa");      break;
+        case 'e': strcpy(dest, "Europa");      break;
+        case 'o': strcpy(dest, "Oceania");     break;
+        default : strcpy(dest, "Desconocido"); break;
     }
 }
 
-void mostrarPaises(const char *titulo, const Pais p[], int n) {
+void mostrarPaises(const char titulo[], const Pais p[], int n) {
     int i;
+    char cont[16];
     printf("\n%s:\n", titulo);
     printf("---------------------------------------------------------------------\n");
     printf(" # | Cod. Tel. | Continente       |    Poblacion    | Superficie (km2)\n");
     printf("---+-----------+------------------+-----------------+----------------\n");
     for (i = 0; i < n; i++) {
+        obtenerContinente(p[i].continente, cont);
         printf("%2d |   +%4d   | (%c) %-12s | %15lld | %14.2f\n",
                i + 1, p[i].codigo, p[i].continente,
-               nombreContinente(p[i].continente),
+               cont,
                p[i].poblacion, p[i].superficie);
     }
     printf("---------------------------------------------------------------------\n");

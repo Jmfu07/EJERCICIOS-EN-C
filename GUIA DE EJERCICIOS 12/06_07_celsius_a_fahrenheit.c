@@ -12,10 +12,10 @@
 #include <stdio.h>
 #include <stdlib.h>
 
-double leer_real(const char *prompt) {
+double leer_real(const char prompt[]) {
     char buffer[128];
     double valor;
-    char *fin;
+    int i, digitos, puntos;
 
     while (1) {
         printf("%s", prompt);
@@ -23,14 +23,20 @@ double leer_real(const char *prompt) {
             printf("\nError de lectura.\n");
             exit(1);
         }
-        valor = strtod(buffer, &fin);
-        while (*fin == ' ' || *fin == '\t') {
-            fin++;
+        i = 0; digitos = 0; puntos = 0;
+        while (buffer[i] == ' ' || buffer[i] == '\t') i++;
+        if (buffer[i] == '+' || buffer[i] == '-') i++;
+        while ((buffer[i] >= '0' && buffer[i] <= '9') || buffer[i] == '.' || buffer[i] == ',') {
+            if (buffer[i] == '.' || buffer[i] == ',') { buffer[i] = '.'; puntos++; }
+            else digitos++;
+            i++;
         }
-        if (fin == buffer || (*fin != '\n' && *fin != '\r' && *fin != '\0')) {
+        while (buffer[i] == ' ' || buffer[i] == '\t') i++;
+        if (digitos == 0 || puntos > 1 || (buffer[i] != '\n' && buffer[i] != '\r' && buffer[i] != '\0')) {
             printf("Entrada invalida. Ingrese una temperatura numerica valida.\n");
             continue;
         }
+        valor = atof(buffer);
         return valor;
     }
 }
