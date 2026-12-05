@@ -1,28 +1,41 @@
 /* ============================================================================
  * GUIA DE EJERCICIOS 17 (PUNTEROS) - EJERCICIO 01:
- * Fundamentos de punteros (&, *) y paso por referencia: intercambio (swap),
- * cociente/resto por puntero y minimo/maximo de tres numeros por referencia.
+ * Fundamentos de punteros (&, *) y paso por referencia:
+ *   - Direccion de memoria (&) y desreferenciacion (*).
+ *   - Intercambio (swap) de dos variables reales.
+ *   - Division entera devolviendo cociente y resto a la vez.
+ *   - Calculo simultaneo de minimo y maximo de tres numeros.
+ *
+ * Incluye bloqueo de teclado/Windows y validacion tecla por tecla con punteros
+ * desde "validaciones_punteros.h".
  * ============================================================================ */
-#include <stdio.h>
-#include <stdlib.h>
+#include "validaciones_punteros.h"
 
-static int leer_entero(const char *msg) {
-    char buf[32]; long v; char *fin;
-    for (;;) {
-        printf("%s", msg);
-        if (!fgets(buf, sizeof buf, stdin)) exit(0);
-        v = strtol(buf, &fin, 10);
-        if (fin != buf && (*fin == '\n' || *fin == '\r' || *fin == '\0')) return (int)v;
-        printf("  Error: ingrese un entero valido.\n");
-    }
-}
-
+/* ----------------------------------------------------------------------------
+ * Funcion: intercambiar
+ * Para que sirve: Intercambia el contenido de dos variables enteras del llamador.
+ * Por que usa punteros (int *a, int *b):
+ *   En C los argumentos se pasan por valor (copias). Si recibiera (int a, int b),
+ *   solo intercambiaria copias locales y X e Y en main() no cambiarian.
+ *   Con int *a y int *b recibimos las direcciones de memoria reales de X e Y,
+ *   y al escribir *a y *b modificamos directamente esas variables.
+ * ---------------------------------------------------------------------------- */
 static void intercambiar(int *a, int *b) {
     int tmp = *a;
     *a = *b;
     *b = tmp;
 }
 
+/* ----------------------------------------------------------------------------
+ * Funcion: dividir_ref
+ * Para que sirve: Calcula cociente y resto de dividendo / divisor y avisa si
+ *                 la division fue valida (retorna 1) o invalida (retorna 0).
+ * Por que usa punteros (int *cociente, int *resto):
+ *   Una funcion en C solo puede devolver un valor mediante 'return'. Aqui
+ *   necesitamos devolver TRES datos: estado (exito/error), cociente y resto.
+ *   El estado va por 'return', mientras que cociente y resto se escriben en
+ *   las variables del llamador a traves de sus punteros.
+ * ---------------------------------------------------------------------------- */
 static int dividir_ref(int dividendo, int divisor, int *cociente, int *resto) {
     if (divisor == 0) return 0;
     *cociente = dividendo / divisor;
@@ -30,6 +43,13 @@ static int dividir_ref(int dividendo, int divisor, int *cociente, int *resto) {
     return 1;
 }
 
+/* ----------------------------------------------------------------------------
+ * Funcion: min_max_3
+ * Para que sirve: Obtiene al mismo tiempo el menor y el mayor de tres enteros.
+ * Por que usa punteros (int *minimo, int *maximo):
+ *   Mismo motivo practico: devolver dos resultados distintos en una sola llamada
+ *   escribiendo directamente en las variables 'mn' y 'mx' de main().
+ * ---------------------------------------------------------------------------- */
 static void min_max_3(int a, int b, int c, int *minimo, int *maximo) {
     *minimo = a;
     *maximo = a;
@@ -40,15 +60,19 @@ static void min_max_3(int a, int b, int c, int *minimo, int *maximo) {
 }
 
 int main(void) {
-    int x, y, z, coc, res, mn, mx;
+    int x = 0, y = 0, z = 0, coc = 0, res = 0, mn = 0, mx = 0;
+    /* px guarda la direccion de memoria donde vive la variable x (&x). */
     int *px = &x;
 
-    printf("=== PUNTEROS 01: FUNDAMENTOS Y PASO POR REFERENCIA ===\n\n");
-    x = leer_entero("Ingrese entero X: ");
-    y = leer_entero("Ingrese entero Y: ");
-    z = leer_entero("Ingrese entero Z: ");
+    Iniciar(); /* Activa bloqueo de teclado/Windows y asegura restauracion al salir */
 
-    printf("\n1) Direcciones y desreferenciacion:\n");
+    printf("=== PUNTEROS 01: FUNDAMENTOS Y PASO POR REFERENCIA ===\n\n");
+    /* leer_entero_ptr recibe &x, &y, &z (punteros) para guardar el dato validado */
+    leer_entero_ptr("Ingrese entero X [-999999 a 999999]: ", &x, -999999, 999999, 6);
+    leer_entero_ptr("Ingrese entero Y [-999999 a 999999]: ", &y, -999999, 999999, 6);
+    leer_entero_ptr("Ingrese entero Z [-999999 a 999999]: ", &z, -999999, 999999, 6);
+
+    printf("\n1) Direcciones (&) y desreferenciacion (*):\n");
     printf("   x = %d | &x = %p | px = %p | *px = %d\n", x, (void *)&x, (void *)px, *px);
 
     printf("\n2) Intercambio por punteros (X <-> Y):\n");
@@ -66,6 +90,7 @@ int main(void) {
     printf("\n4) Minimo y maximo de (%d, %d, %d) por referencia:\n", x, y, z);
     printf("   Minimo = %d | Maximo = %d\n\n", mn, mx);
 
-    system("pause");
+    pausar_tecla();
+    Finalizar();
     return 0;
 }

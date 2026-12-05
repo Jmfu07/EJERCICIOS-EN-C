@@ -31,9 +31,11 @@ int main(void)
         {
             case 1:
                 printf("Fila (1 a 25): ");
-                scanf("%d", &fila);
+                if (scanf("%d", &fila) != 1) { fila = 0; while ((ch = getchar()) != '\n' && ch != EOF) {} }
                 printf("Columna (1 a 4): ");
-                scanf("%d", &columna);
+                if (scanf("%d", &columna) != 1) { columna = 0; while ((ch = getchar()) != '\n' && ch != EOF) {} }
+                /* Se valida antes de acceder a asientos[fila - 1][columna - 1] para
+                   evitar desbordar la matriz 25x4 en memoria. */
                 if (fila < 1 || fila > 25 || columna < 1 || columna > 4)
                 {
                     printf("Asiento invalido.\n");
@@ -51,9 +53,9 @@ int main(void)
 
             case 2:
                 printf("Fila (1 a 25): ");
-                scanf("%d", &fila);
+                if (scanf("%d", &fila) != 1) { fila = 0; while ((ch = getchar()) != '\n' && ch != EOF) {} }
                 printf("Columna (1 a 4): ");
-                scanf("%d", &columna);
+                if (scanf("%d", &columna) != 1) { columna = 0; while ((ch = getchar()) != '\n' && ch != EOF) {} }
                 if (fila < 1 || fila > 25 || columna < 1 || columna > 4)
                 {
                     printf("Asiento invalido.\n");
