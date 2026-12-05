@@ -1,36 +1,41 @@
 /* ============================================================================
  * GUIA DE EJERCICIOS 17 (PUNTEROS) - EJERCICIO 05:
- * Vector dinamico redimensionable con malloc y realloc: agregar al final,
- * insertar en posicion, eliminar por indice, mostrar capacidad y liberar.
+ * Vector dinamico redimensionable con malloc / realloc:
+ *   - Crece automaticamente duplicando su capacidad cuando se llena.
+ *   - Permite agregar al final, insertar en cualquier indice y eliminar.
  * ============================================================================ */
-#include <stdio.h>
-#include <stdlib.h>
-#include <conio.h>
+#include "validaciones_punteros.h"
 
-static int leer_int_rango(const char *msg, int min, int max) {
-    char buf[32]; long v; char *fin;
-    for (;;) {
-        printf("%s", msg);
-        if (!fgets(buf, sizeof buf, stdin)) exit(0);
-        v = strtol(buf, &fin, 10);
-        if (fin != buf && (*fin == '\n' || *fin == '\r' || *fin == '\0') && v >= min && v <= max)
-            return (int)v;
-        printf("  Error: valor fuera de rango [%d a %d].\n", min, max);
-    }
-}
-
+/* ----------------------------------------------------------------------------
+ * Funcion: asegurar_capacidad
+ * Para que sirve: Garantiza que el vector dinamico tenga espacio para al menos
+ *                 'necesario' elementos, redimensionando con realloc si falta.
+ * Por que usa un PUNTERO DOBLE (int **v) y (int *cap):
+ *   - realloc() puede mover el bloque a otra direccion de memoria si no cabe
+ *     donde estaba. Eso cambia la direccion que guarda 'vec' en main().
+ *   - Para que esta funcion pueda actualizar la variable 'vec' de main(),
+ *     necesitamos recibir su direccion (&vec), cuyo tipo es (int **).
+ *   - Ademas guardamos el resultado en 'tmp' antes de sobrescribir *v: si
+ *     realloc falla (retorna NULL), no perdemos el puntero original (sin fuga).
+ * ---------------------------------------------------------------------------- */
 static int asegurar_capacidad(int **v, int *cap, int necesario) {
+    int nueva_cap;
+    int *tmp;
     if (necesario <= *cap) return 1;
-    {
-        int nueva_cap = (*cap == 0) ? 4 : (*cap * 2);
-        int *tmp = (int *)realloc(*v, (size_t)nueva_cap * sizeof(int));
-        if (!tmp) return 0;
-        *v = tmp;
-        *cap = nueva_cap;
-        return 1;
-    }
+    nueva_cap = (*cap == 0) ? 4 : *cap;
+    while (nueva_cap < necesario) nueva_cap *= 2;
+    tmp = (int *)realloc(*v, (size_t)nueva_cap * sizeof(int));
+    if (!tmp) return 0;
+    *v = tmp;
+    *cap = nueva_cap;
+    return 1;
 }
 
+/* ----------------------------------------------------------------------------
+ * Funcion: mostrar_vec
+ * Para que sirve: Imprime los elementos actuales y la relacion tamano/capacidad.
+ * Por que usa (const int *v): Solo lectura del bloque dinamico.
+ * ---------------------------------------------------------------------------- */
 static void mostrar_vec(const int *v, int n, int cap) {
     int i;
     printf("\nVector (%d/%d elementos): [ ", n, cap);
@@ -39,31 +44,38 @@ static void mostrar_vec(const int *v, int n, int cap) {
 }
 
 int main(void) {
-    int *vec = NULL, n = 0, cap = 0, op, val, pos, i;
+    int *vec = NULL; /* Puntero al bloque dinamico en el heap (inicialmente vacio) */
+    int n = 0, cap = 0, op, val = 0, pos = 0, i;
+
+    Iniciar();
 
     for (;;) {
         printf("\n=== PUNTEROS 05: VECTOR DINAMICO (malloc / realloc) ===\n");
         printf("1. Agregar al final\n2. Insertar en posicion\n3. Eliminar por indice\n4. Mostrar\n0. Salir\nOpcion: ");
-        do { op = _getch(); if (op == 0 || op == 0xE0) { _getch(); op = 0; } } while (op < '0' || op > '4');
-        printf("%c\n", op);
-        op -= '0';
+        op = leer_opcion_num('0', '4');
         if (op == 0) break;
 
         if (op == 1) {
-            val = leer_int_rango("  Valor a agregar: ", -100000, 100000);
+            leer_entero_ptr("  Valor a agregar [-100000 a 100000]: ", &val, -100000, 100000, 6);
             if (!asegurar_capacidad(&vec, &cap, n + 1)) { printf("  [Error] Sin memoria.\n"); continue; }
-            *(vec + n) = val; n++;
+            *(vec + n) = val;
+            n++;
             mostrar_vec(vec, n, cap);
         } else if (op == 2) {
-            pos = leer_int_rango("  Indice de insercion [0 a N]: ", 0, n);
-            val = leer_int_rango("  Valor a insertar: ", -100000, 100000);
+            char msg[48];
+            sprintf(msg, "  Indice de insercion [0 a %d]: ", n);
+            leer_entero_ptr(msg, &pos, 0, n, 4);
+            leer_entero_ptr("  Valor a insertar [-100000 a 100000]: ", &val, -100000, 100000, 6);
             if (!asegurar_capacidad(&vec, &cap, n + 1)) { printf("  [Error] Sin memoria.\n"); continue; }
             for (i = n; i > pos; i--) *(vec + i) = *(vec + i - 1);
-            *(vec + pos) = val; n++;
+            *(vec + pos) = val;
+            n++;
             mostrar_vec(vec, n, cap);
         } else if (op == 3) {
+            char msg[48];
             if (n == 0) { printf("  Vector vacio.\n"); continue; }
-            pos = leer_int_rango("  Indice a eliminar: ", 0, n - 1);
+            sprintf(msg, "  Indice a eliminar [0 a %d]: ", n - 1);
+            leer_entero_ptr(msg, &pos, 0, n - 1, 4);
             for (i = pos; i < n - 1; i++) *(vec + i) = *(vec + i + 1);
             n--;
             mostrar_vec(vec, n, cap);
@@ -72,6 +84,7 @@ int main(void) {
         }
     }
 
-    free(vec);
+    free(vec); /* free(NULL) es seguro si nunca se agregaron elementos */
+    Finalizar();
     return 0;
 }

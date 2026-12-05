@@ -60,13 +60,14 @@ int main(void)
 
             case 2:
                 printf("Vendedor (1 a 18): ");
-                scanf("%d", &vendedor);
-                if (vendedor < 1 || vendedor > 18)
+                if (scanf("%d", &vendedor) != 1 || vendedor < 1 || vendedor > 18)
                 {
+                    while ((ch = getchar()) != '\n' && ch != EOF) {}
                     printf("Vendedor invalido.\n");
                 }
                 else
                 {
+                    /* Recorre toda la fila [vendedor - 1] (sus 10 productos) en memoria contigua */
                     totalVendedor = 0.0;
                     for (producto = 0; producto < 10; producto++)
                     {

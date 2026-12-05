@@ -77,7 +77,12 @@ int main(void)
                 else
                 {
                     printf("Nueva nota: ");
-                    scanf("%lf", &notas[encontrado]);
+                    while (scanf("%lf", &notas[encontrado]) != 1)
+                    {
+                        while ((ch = getchar()) != '\n' && ch != EOF) {}
+                        printf("Nota invalida. Ingrese de nuevo: ");
+                    }
+                    while ((ch = getchar()) != '\n' && ch != EOF) {}
                     printf("Nota modificada.\n");
                 }
                 break;

@@ -1,32 +1,41 @@
 /* ============================================================================
  * GUIA DE EJERCICIOS 17 (PUNTEROS) - EJERCICIO 02:
- * Aritmetica de punteros sobre arreglos (sin notacion []): carga, suma,
- * promedio, inversion in-place con dos punteros y busqueda devolviendo puntero.
+ * Aritmetica de punteros sobre arreglos (sin notacion []):
+ *   - En C, el nombre de un arreglo (datos) decae al puntero de su primer
+ *     elemento (&datos[0]).
+ *   - Sumar 1 a un (int *) avanza sizeof(int) bytes (al siguiente entero).
  * ============================================================================ */
-#include <stdio.h>
-#include <stdlib.h>
+#include "validaciones_punteros.h"
 
 #define MAX_N 50
 
-static int leer_int_rango(const char *msg, int min, int max) {
-    char buf[32]; long v; char *fin;
-    for (;;) {
-        printf("%s", msg);
-        if (!fgets(buf, sizeof buf, stdin)) exit(0);
-        v = strtol(buf, &fin, 10);
-        if (fin != buf && (*fin == '\n' || *fin == '\r' || *fin == '\0') && v >= min && v <= max)
-            return (int)v;
-        printf("  Error: valor fuera de rango [%d a %d].\n", min, max);
-    }
-}
-
+/* ----------------------------------------------------------------------------
+ * Funcion: mostrar_ptr
+ * Para que sirve: Imprime los 'n' elementos del arreglo.
+ * Por que usa (const int *v):
+ *   - 'int *' evita copiar todo el arreglo; solo pasa su direccion inicial.
+ *   - 'const' garantiza en tiempo de compilacion que esta funcion SOLO LEE
+ *     los datos y nunca puede modificarlos por accidente.
+ *   - 'fin = v + n' apunta una posicion despues del ultimo elemento (permitido
+ *     por el estandar C para comparar p < fin sin desreferenciar fin).
+ * ---------------------------------------------------------------------------- */
 static void mostrar_ptr(const int *v, int n, const char *titulo) {
     const int *p = v, *fin = v + n;
     printf("%s: ", titulo);
-    while (p < fin) { printf("%d ", *p); p++; }
+    while (p < fin) {
+        printf("%d ", *p);
+        p++;
+    }
     printf("\n");
 }
 
+/* ----------------------------------------------------------------------------
+ * Funcion: sumar_ptr
+ * Para que sirve: Suma todos los enteros del arreglo usando un puntero movil.
+ * Por que usa (const int *v) y retorna (long long):
+ *   - 'const int *v' protege el arreglo contra modificaciones.
+ *   - 'long long' evita desbordamiento si se suman 50 numeros grandes.
+ * ---------------------------------------------------------------------------- */
 static long long sumar_ptr(const int *v, int n) {
     long long s = 0;
     const int *p;
@@ -34,34 +43,60 @@ static long long sumar_ptr(const int *v, int n) {
     return s;
 }
 
+/* ----------------------------------------------------------------------------
+ * Funcion: invertir_ptr
+ * Para que sirve: Invierte el arreglo en su propia memoria (in-place), sin
+ *                 crear un segundo arreglo auxiliar.
+ * Por que usa dos punteros (int *izq, int *der):
+ *   - Aqui NO lleva 'const' porque SI necesitamos modificar el arreglo.
+ *   - 'izq' arranca en el primer elemento y avanza (izq++).
+ *   - 'der' arranca en el ultimo (v + n - 1) y retrocede (der--).
+ *   Cuando se cruzan (izq >= der), todo el arreglo quedo invertido.
+ * ---------------------------------------------------------------------------- */
 static void invertir_ptr(int *v, int n) {
     int *izq = v, *der = v + n - 1;
     while (izq < der) {
         int tmp = *izq;
         *izq = *der;
         *der = tmp;
-        izq++; der--;
+        izq++;
+        der--;
     }
 }
 
+/* ----------------------------------------------------------------------------
+ * Funcion: buscar_ptr
+ * Para que sirve: Busca 'objetivo' en el arreglo.
+ * Por que retorna (const int *):
+ *   - Si lo encuentra, devuelve la direccion exacta donde esta el elemento.
+ *   - Si NO existe, devuelve NULL (una forma natural en C de indicar "ausente"
+ *     sin inventar codigos magicos como -1).
+ *   - Desde main(), restar dos punteros del mismo arreglo (hallado - datos)
+ *     da automaticamente el indice exacto.
+ * ---------------------------------------------------------------------------- */
 static const int *buscar_ptr(const int *v, int n, int objetivo) {
     const int *p;
-    for (p = v; p < v + n; p++)
+    for (p = v; p < v + n; p++) {
         if (*p == objetivo) return p;
+    }
     return NULL;
 }
 
 int main(void) {
-    int datos[MAX_N], n, i, objetivo;
+    int datos[MAX_N], n = 0, i, objetivo = 0;
     long long suma;
     const int *hallado;
 
+    Iniciar();
+
     printf("=== PUNTEROS 02: ARITMETICA DE PUNTEROS EN ARREGLOS ===\n\n");
-    n = leer_int_rango("Cantidad de elementos [2 a 50]: ", 2, MAX_N);
+    leer_entero_ptr("Cantidad de elementos [2 a 50]: ", &n, 2, MAX_N, 2);
+
     for (i = 0; i < n; i++) {
-        char msg[40];
-        sprintf(msg, "  Elemento [%d]: ", i);
-        *(datos + i) = leer_int_rango(msg, -100000, 100000);
+        char msg[48];
+        sprintf(msg, "  Elemento [%d] (-100000 a 100000): ", i);
+        /* (datos + i) es la direccion del elemento i; es equivalente a &datos[i] */
+        leer_entero_ptr(msg, datos + i, -100000, 100000, 6);
     }
 
     mostrar_ptr(datos, n, "\nOriginal ");
@@ -71,13 +106,16 @@ int main(void) {
     invertir_ptr(datos, n);
     mostrar_ptr(datos, n, "Invertido");
 
-    objetivo = leer_int_rango("\nValor a buscar en el arreglo invertido: ", -100000, 100000);
+    leer_entero_ptr("\nValor a buscar en el arreglo invertido: ", &objetivo, -100000, 100000, 6);
     hallado = buscar_ptr(datos, n, objetivo);
-    if (hallado)
-        printf("Encontrado en indice %ld (direccion %p).\n\n", (long)(hallado - datos), (const void *)hallado);
-    else
+    if (hallado) {
+        printf("Encontrado en indice %ld (direccion %p).\n\n",
+               (long)(hallado - datos), (const void *)hallado);
+    } else {
         printf("Valor no encontrado (puntero NULL).\n\n");
+    }
 
-    system("pause");
+    pausar_tecla();
+    Finalizar();
     return 0;
 }

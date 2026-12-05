@@ -51,12 +51,14 @@ int main(void)
         {
             case 1:
                 printf("Curso (1 a 3): ");
-                scanf("%d", &cursoElegido);
-                if (cursoElegido < 1 || cursoElegido > 3)
+                if (scanf("%d", &cursoElegido) != 1 || cursoElegido < 1 || cursoElegido > 3)
                 {
+                    while ((ch = getchar()) != '\n' && ch != EOF) {}
                     printf("Curso invalido.\n");
                     break;
                 }
+                /* Se valida [1..3] antes de indexar [cursoElegido - 1] para evitar
+                   acceso fuera de los limites de notas[3][5][2]. */
                 suma = 0.0;
                 for (alumno = 0; alumno < 5; alumno++)
                 {
@@ -70,9 +72,17 @@ int main(void)
 
             case 2:
                 printf("Curso (1 a 3): ");
-                scanf("%d", &cursoElegido);
+                if (scanf("%d", &cursoElegido) != 1)
+                {
+                    cursoElegido = 0;
+                    while ((ch = getchar()) != '\n' && ch != EOF) {}
+                }
                 printf("Asignatura (1 a 2): ");
-                scanf("%d", &asignaturaElegida);
+                if (scanf("%d", &asignaturaElegida) != 1)
+                {
+                    asignaturaElegida = 0;
+                    while ((ch = getchar()) != '\n' && ch != EOF) {}
+                }
                 if (cursoElegido < 1 || cursoElegido > 3 ||
                     asignaturaElegida < 1 || asignaturaElegida > 2)
                 {
