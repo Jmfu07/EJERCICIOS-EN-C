@@ -1,163 +1,103 @@
-/* PLANTILLA UNIFICADA: BLOQUEO MULTI-WINDOWS (1 SOLA CONSOLA) + VALIDACIONES
- * - Una sola ventana/pestana de CMD (el guardia corre oculto en segundo plano).
- * - Multi-Windows (7/8/8.1/10/11 Home/Pro/Enterprise, 32 y 64 bits) + Xbox (Win+G).
- * - No dana Win+R ni Win+E: al cerrar (normal, con X o forzado) todo se restaura.
- * - Simplificado con arreglos paralelos; validaciones sin struct, enum ni punteros. */
-#define _WIN32_WINNT 0x0600
+/* ============================================================================
+ * PLANTILLA UNIFICADA: BLOQUEO WIN32 + VALIDACIONES TECLA POR TECLA CON PUNTEROS
+ * Compilar: gcc -std=c11 -Wall -Wextra PLANTILLA_VALIDACIONES.c -o PLANTILLA_VALIDACIONES.exe
+ * Compatible con: Dev-C++ (TDM-GCC), VS Code (MinGW/w64devkit) y g++ (-std=c++17).
+ * Sin estructuras propias: todo el motor usa punteros (char *, const char *, HANDLE *).
+ * ============================================================================ */
+#define _WIN32_WINNT 0x0601
 #include <windows.h>
 #include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
 #include <ctype.h>
+#include <errno.h>
 #include <conio.h>
 
-/* Configuracion: '-' y '.' / ',' NO descuentan digitos (6 -> permite -999999.9) */
+/* ==================== 1. BLOQUEO DE TECLADO Y POLITICAS ===================== */
 #define PERMITIR_ALTGR 1
-#define MAX_ENT_POS 6
-#define MAX_ENT_NEG 6
-#define MAX_ENT     6
-#define MAX_DEC_POS 6
-#define MAX_DEC_NEG 6
-#define MAX_DEC     6
-#define MAX_LETRAS  15
-#define MAX_TEXTO   30
-#define MAX_CUALQ   30
-#define LIM_MAX     64
-#define TAM_BUF     (LIM_MAX + 4)
-#define ES_LETRA(c) (((c) >= 'a' && (c) <= 'z') || ((c) >= 'A' && (c) <= 'Z'))
-#define DOWN(vk)    ((GetAsyncKeyState(vk) & 0x8000) != 0)
-#define POL         "Software\\Microsoft\\Windows\\CurrentVersion\\Policies\\"
+#define DOWN(vk)       ((GetAsyncKeyState(vk) & 0x8000) != 0)
+#define POL            "Software\\Microsoft\\Windows\\CurrentVersion\\Policies\\"
 
-/* Modos 0..8 (modo % 3: 0=positivo, 1=negativo fijo '-', 2=signo '-' opcional) */
-#define M_ENT_POS 0
-#define M_ENT_NEG 1
-#define M_ENT     2
-#define M_DEC_POS 3
-#define M_DEC_NEG 4
-#define M_DEC     5
-#define M_LETRAS  6
-#define M_TEXTO   7
-#define M_CUALQ   8
-
-/* ==================== 1. BLOQUEO DE TECLADO Y POLITICAS ==================== */
-#define NUM_POL 14
 static HHOOK  g_hook;
-static HANDLE g_th, g_listo, g_ev[2]; /* g_ev: [0]=proceso guardia oculto, [1]=evento stop */
-static DWORD  g_hilo, g_orig[NUM_POL];
-static volatile LONG g_activo;
-static BOOL   g_otroUsr;
-static BYTE   g_tecla[256], g_est[NUM_POL]; /* g_tecla: bit0=pasada, bit1=Win/Alt retenida */
+static HANDLE g_th, g_listo, g_guardia, g_evStop;
+static DWORD  g_hilo;
+static BOOL   g_pasada[256];
 
-/* Arreglos de politicas (sin struct): 0xFF=valor, 0x100=HKLM, 0x200=solo si existe, 0x400=def 1 */
-static const DWORD POL_CFG[NUM_POL] = { 1,1,1,1,1, 0x600,0x600,0x600, 0x101,0x101,0x500,0x101,0x108,0x100 };
-static const char *POL_RUTA[NUM_POL] = {
+static const BOOL  POL_HKLM[] = { 0, 0, 0, 0, 0, 1, 1, 1, 1, 1 };
+static const char *POL_RUTA[] = {
     POL "System", POL "System", POL "System", POL "Explorer", POL "Explorer",
-    "Software\\Microsoft\\Windows\\CurrentVersion\\GameDVR", "System\\GameConfigStore", "Software\\Microsoft\\GameBar",
-    POL "System", POL "System", POL "System", "SOFTWARE\\Policies\\Microsoft\\Windows\\System",
-    "SOFTWARE\\Microsoft\\Windows Embedded\\EmbeddedLogon", "SOFTWARE\\Policies\\Microsoft\\Windows\\GameDVR"
+    POL "System", POL "System", POL "System",
+    "SOFTWARE\\Policies\\Microsoft\\Windows\\System",
+    "SOFTWARE\\Microsoft\\Windows Embedded\\EmbeddedLogon"
 };
-static const char *POL_NOM[NUM_POL] = {
+static const char *POL_NOM[]  = {
     "DisableLockWorkstation", "DisableTaskMgr", "DisableChangePassword", "NoLogoff", "NoClose",
-    "AppCaptureEnabled", "GameDVR_Enabled", "UseNexusForGameBarEnabled", "DisableLockWorkstation",
-    "HideFastUserSwitching", "shutdownwithoutlogon", "DontDisplayNetworkSelectionUI", "BrandingNeutral", "AllowGameDVR"
+    "DisableLockWorkstation", "HideFastUserSwitching", "shutdownwithoutlogon",
+    "DontDisplayNetworkSelectionUI", "BrandingNeutral"
 };
+static const DWORD POL_VAL[]  = { 1, 1, 1, 1, 1, 1, 1, 0, 1, 8 };
+
+static char *EvNom(char *b, const char *t, DWORD p) { sprintf(b, "Bloq_%s_%lu", t, (unsigned long)p); return b; }
+
+/* Cierra un HANDLE y lo deja en NULL por referencia (HANDLE *) para evitar doble cierre. */
+static void CerrarH(HANDLE *h) { if (*h) { CloseHandle(*h); *h = NULL; } }
 
 static BOOL EsAdmin(void) {
-    HANDLE t = NULL; TOKEN_ELEVATION e; DWORD n;
+    HANDLE t = NULL; TOKEN_ELEVATION e; DWORD n = 0;
     BOOL r = OpenProcessToken(GetCurrentProcess(), TOKEN_QUERY, &t)
           && GetTokenInformation(t, TokenElevation, &e, sizeof e, &n) && e.TokenIsElevated;
-    if (t) CloseHandle(t);
+    CerrarH(&t);
     return r;
 }
 
-static BOOL UsaHeadless(void) {
-    HKEY h = NULL; char b[16] = ""; DWORD t = 0, s = sizeof b;
-    if (!RegOpenKeyExA(HKEY_LOCAL_MACHINE, "SOFTWARE\\Microsoft\\Windows NT\\CurrentVersion", 0, KEY_QUERY_VALUE | KEY_WOW64_64KEY, &h))
-        { RegQueryValueExA(h, "CurrentBuild", NULL, &t, (LPBYTE)b, &s); RegCloseKey(h); }
-    return atoi(b) >= 17763;
+static BOOL Elevar(const char *args, HANDLE *proc) {
+    char exe[MAX_PATH]; SHELLEXECUTEINFOA s;
+    memset(&s, 0, sizeof s); GetModuleFileNameA(NULL, exe, MAX_PATH);
+    s.cbSize = sizeof s; s.fMask = SEE_MASK_NOCLOSEPROCESS;
+    s.lpVerb = "runas"; s.lpFile = exe; s.lpParameters = args; s.nShow = SW_HIDE;
+    if (!ShellExecuteExA(&s) || !s.hProcess) { printf("Se requiere administrador (UAC cancelado).\nPulsa Enter.\n"); getchar(); return FALSE; }
+    if (proc) *proc = s.hProcess; else { WaitForSingleObject(s.hProcess, INFINITE); CloseHandle(s.hProcess); }
+    return TRUE;
 }
 
-/* Ejecuta proceso oculto (1 sola pestana CMD incluso en Win11 con Windows Terminal):
- * - Ya admin (verbo=NULL): CreateProcess con CREATE_NO_WINDOW.
- * - UAC (verbo="runas"): conhost.exe --headless (GUI, evita 2da pestana en Win10/11) o SW_HIDE en Win7/8. */
-static HANDLE EjecutarOculto(const char verbo[], const char arch[], const char par[]) {
-    char cmd[MAX_PATH + 80];
-    if (!verbo) {
-        STARTUPINFOA si; PROCESS_INFORMATION pi;
-        memset(&si, 0, sizeof si); si.cb = sizeof si; sprintf(cmd, "\"%s\" %s", arch, par);
-        if (!CreateProcessA(NULL, cmd, NULL, NULL, 0, CREATE_NO_WINDOW, NULL, NULL, &si, &pi)) return NULL;
-        CloseHandle(pi.hThread); return pi.hProcess;
-    } else {
-        SHELLEXECUTEINFOA s; BOOL hl = UsaHeadless();
-        memset(&s, 0, sizeof s); s.cbSize = sizeof s; s.fMask = SEE_MASK_NOCLOSEPROCESS; s.lpVerb = verbo; s.nShow = SW_HIDE;
-        if (hl) { sprintf(cmd, "--headless \"%s\" %s", arch, par); s.lpFile = "conhost.exe"; s.lpParameters = cmd; }
-        else    { s.lpFile = arch; s.lpParameters = par; }
-        return ShellExecuteExA(&s) ? s.hProcess : NULL;
+static void RegVal(HKEY r, const char *k, const char *n, DWORD t, const void *d, DWORD s, BOOL on) {
+    if (on) RegSetKeyValueA(r, k, n, t, d, s); else RegDeleteKeyValueA(r, k, n);
+}
+
+/* Recorre las tablas de politicas con 4 punteros sincronizados (sin usar indices). */
+static void Politicas(BOOL on, BOOL soloUsr) {
+    char exe[MAX_PATH], cmd[MAX_PATH + 16];
+    const BOOL *hk = POL_HKLM; const char * const *ru = POL_RUTA;
+    const char * const *nm = POL_NOM; const DWORD *vl = POL_VAL;
+    const DWORD *fin = POL_VAL + (sizeof POL_VAL / sizeof *POL_VAL);
+    if (!soloUsr) {
+        GetModuleFileNameA(NULL, exe, MAX_PATH); sprintf(cmd, "\"%s\" limpiar", exe);
+        RegVal(HKEY_CURRENT_USER, "Software\\Microsoft\\Windows\\CurrentVersion\\RunOnce",
+               "BloqueoAtajos", REG_SZ, cmd, (DWORD)strlen(cmd) + 1, on);
     }
+    for (; vl < fin; hk++, ru++, nm++, vl++)
+        if (!(soloUsr && *hk))
+            RegVal(*hk ? HKEY_LOCAL_MACHINE : HKEY_CURRENT_USER, *ru, *nm, REG_DWORD, vl, sizeof(DWORD), on);
 }
 
-/* Acceso 32/64 bits al Registro: op 0=leer, 1=crear/escribir, 2=borrar, 3=escribir si existe */
-static BOOL RegOp(HKEY r, const char k[], const char n[], DWORD *v, int op) {
-    HKEY h = NULL; DWORD t = 0, s = sizeof(DWORD);
-    LONG e = (op == 1 ? RegCreateKeyExA(r, k, 0, NULL, 0, KEY_SET_VALUE | KEY_WOW64_64KEY, NULL, &h, NULL)
-                      : RegOpenKeyExA(r, k, 0, (op ? KEY_SET_VALUE : KEY_QUERY_VALUE) | KEY_WOW64_64KEY, &h));
-    if (e) return FALSE;
-    if (op == 0) e = (RegQueryValueExA(h, n, NULL, &t, (LPBYTE)v, &s) == 0 && t == REG_DWORD) ? 0 : 1;
-    else if (op == 2) RegDeleteValueA(h, n);
-    else RegSetValueExA(h, n, 0, REG_DWORD, (const BYTE *)v, s);
-    RegCloseKey(h); return e == 0;
+static void Guardia(const char *arg) {
+    char n[64]; DWORD pid = strtoul(arg, NULL, 10);
+    HANDLE h[2], ok = OpenEventA(EVENT_MODIFY_STATE, FALSE, EvNom(n, "ok", pid));
+    h[0] = OpenProcess(SYNCHRONIZE, FALSE, pid);
+    h[1] = OpenEventA(SYNCHRONIZE, FALSE, EvNom(n, "stop", pid));
+    Politicas(TRUE, FALSE);
+    if (ok) { SetEvent(ok); CloseHandle(ok); }
+    if (h[0] && h[1]) WaitForMultipleObjects(2, h, FALSE, INFINITE);
+    CerrarH(&h[0]); CerrarH(&h[1]);
+    Politicas(FALSE, FALSE);
 }
 
-/* Respalda valores originales antes de bloquear (on=1) y restaura todo igual al salir (on=0) */
-static void Politicas(BOOL on, BOOL ro, BOOL soloUsr) {
-    const char rk[] = "Software\\Microsoft\\Windows\\CurrentVersion\\RunOnce"; HKEY h = NULL; int i;
-    if (ro && on && !RegCreateKeyExA(HKEY_CURRENT_USER, rk, 0, NULL, 0, KEY_SET_VALUE | KEY_WOW64_64KEY, NULL, &h, NULL)) {
-        char exe[MAX_PATH], cmd[MAX_PATH + 16]; GetModuleFileNameA(NULL, exe, MAX_PATH); sprintf(cmd, "\"%s\" limpiar", exe);
-        RegSetValueExA(h, "BloqueoAtajos", 0, REG_SZ, (const BYTE *)cmd, (DWORD)strlen(cmd) + 1); RegCloseKey(h);
-    } else if (ro && !on) RegOp(HKEY_CURRENT_USER, rk, "BloqueoAtajos", NULL, 2);
-    for (i = 0; i < NUM_POL; i++) {
-        DWORD c = POL_CFG[i], v = c & 0xFF, u = 1; HKEY r = (c & 0x100) ? HKEY_LOCAL_MACHINE : HKEY_CURRENT_USER;
-        if (soloUsr && (c & 0x100)) continue;
-        if (on) {
-            if (!g_est[i]) g_est[i] = RegOp(r, POL_RUTA[i], POL_NOM[i], &g_orig[i], 0) ? 2 : 1;
-            RegOp(r, POL_RUTA[i], POL_NOM[i], &v, (c & 0x200) ? 3 : 1);
-        } else if (g_est[i] == 2) { RegOp(r, POL_RUTA[i], POL_NOM[i], &g_orig[i], 3); g_est[i] = 0; }
-        else if (!g_est[i] && (c & 0x400)) RegOp(r, POL_RUTA[i], POL_NOM[i], &u, 3);
-        else { RegOp(r, POL_RUTA[i], POL_NOM[i], NULL, 2); g_est[i] = 0; }
-    }
-    if (!on) SendMessageTimeoutA(HWND_BROADCAST, WM_SETTINGCHANGE, 0, (LPARAM)"Policy", SMTO_ABORTIFHUNG, 300, NULL);
-}
-
-/* Proceso guardia invisible: mantiene politicas y restaura todo apenas termina el CMD principal */
-static void Guardia(DWORD pid) {
-    char n0[32], n1[32]; HANDLE h[2], ok, tk;
-    sprintf(n0, "Bloq0_%lu", (unsigned long)pid); sprintf(n1, "Bloq1_%lu", (unsigned long)pid);
-    ok = OpenEventA(EVENT_MODIFY_STATE, 0, n0);
-    h[0] = OpenProcess(SYNCHRONIZE, 0, pid); h[1] = OpenEventA(SYNCHRONIZE, 0, n1);
-    if (h[0] && h[1]) {
-        Politicas(1, 1, 0);
-        tk = EjecutarOculto(NULL, "taskkill.exe", "/f /im GameBar.exe /im GameBarFTServer.exe");
-        if (tk) { WaitForSingleObject(tk, 1500); CloseHandle(tk); }
-        if (ok) SetEvent(ok);
-        while (WaitForMultipleObjects(2, h, 0, 2000) == WAIT_TIMEOUT) Politicas(1, 0, 0);
-        Politicas(0, 1, 0);
-    }
-    if (ok) CloseHandle(ok);
-    if (h[0]) CloseHandle(h[0]);
-    if (h[1]) CloseHandle(h[1]);
-}
-
-static BOOL LanzarGuardia(void) {
-    char exe[MAX_PATH], par[48], n0[32], n1[32]; DWORD pid = GetCurrentProcessId(), v = 0;
-    HANDLE w[2]; BOOL ok;
-    GetModuleFileNameA(NULL, exe, MAX_PATH); sprintf(par, "guardia %lu", (unsigned long)pid);
-    sprintf(n0, "Bloq0_%lu", (unsigned long)pid); sprintf(n1, "Bloq1_%lu", (unsigned long)pid);
-    w[0] = CreateEventA(NULL, 1, 0, n0); g_ev[1] = CreateEventA(NULL, 1, 0, n1);
-    w[1] = g_ev[0] = EjecutarOculto(EsAdmin() ? NULL : "runas", exe, par);
-    ok = g_ev[0] && WaitForMultipleObjects(2, w, 0, 120000) == WAIT_OBJECT_0;
-    CloseHandle(w[0]);
-    if (ok) g_otroUsr = !(RegOp(HKEY_CURRENT_USER, POL "System", "DisableLockWorkstation", &v, 0) && v == 1);
-    return ok;
+static void Restaurar(void) {
+    HANDLE g = (HANDLE)InterlockedExchangePointer((PVOID volatile *)&g_guardia, NULL);
+    HANDLE s = (HANDLE)InterlockedExchangePointer((PVOID volatile *)&g_evStop, NULL);
+    Politicas(FALSE, g != NULL);
+    if (s) { if (g) SetEvent(s); CloseHandle(s); }
+    if (g) { WaitForSingleObject(g, 5000); CloseHandle(g); }
 }
 
 static BOOL Permitida(DWORD v) {
@@ -166,187 +106,283 @@ static BOOL Permitida(DWORD v) {
         || (v >= VK_NUMPAD0 && v <= VK_DIVIDE) || (v >= VK_OEM_1 && v <= VK_OEM_8);
 }
 
-/* Absorbe Win y Alt Izq sin llegar a Windows: bloquea Xbox/Pro sin danar Win+R ni Win+E */
+/* Hook global de bajo nivel: filtra cada tecla ANTES de que llegue a la consola. */
 static LRESULT CALLBACK Hook(int c, WPARAM w, LPARAM l) {
     KBDLLHOOKSTRUCT *k = (KBDLLHOOKSTRUCT *)l; DWORD vk = k->vkCode & 0xFF;
-    BOOL ab = (w == WM_KEYDOWN || w == WM_SYSKEYDOWN), ag, win, alt, ctl, p;
-    if (c != HC_ACTION || !g_activo || (k->flags & LLKHF_INJECTED)) return CallNextHookEx(g_hook, c, w, l);
+    BOOL abajo = (w == WM_KEYDOWN || w == WM_SYSKEYDOWN), *pp = g_pasada + vk, pasa;
+    if (c != HC_ACTION || (k->flags & LLKHF_INJECTED)) return CallNextHookEx(g_hook, c, w, l);
     if (vk == 0xFF) return 1;
-    if (vk == VK_LWIN || vk == VK_RWIN || vk == VK_LMENU || vk == VK_MENU || (!PERMITIR_ALTGR && vk == VK_RMENU)) {
-        g_tecla[vk] = (BYTE)(ab ? (g_tecla[vk] | 2) : (g_tecla[vk] & ~2));
-        if (!ab && (g_tecla[vk] & 1)) { g_tecla[vk] = 0; return CallNextHookEx(g_hook, c, w, l); }
-        return 1;
-    }
-    if (vk == VK_RMENU || vk == VK_SHIFT || vk == VK_CONTROL || (vk >= VK_LSHIFT && vk <= VK_RCONTROL))
+    if (vk == VK_LWIN || vk == VK_RWIN || vk == VK_MENU || vk == VK_LMENU || vk == VK_RMENU) {
+        if (!abajo) { keybd_event(0xE8, 0, 0, 0); keybd_event(0xE8, 0, KEYEVENTF_KEYUP, 0); }
         return CallNextHookEx(g_hook, c, w, l);
-    if (!ab) { p = g_tecla[vk] & 1; g_tecla[vk] = 0; return p ? CallNextHookEx(g_hook, c, w, l) : 1; }
-    ag  = PERMITIR_ALTGR && DOWN(VK_RMENU);
-    win = ((g_tecla[VK_LWIN] | g_tecla[VK_RWIN]) & 2) || DOWN(VK_LWIN) || DOWN(VK_RWIN);
-    alt = ((g_tecla[VK_LMENU] | g_tecla[VK_MENU]) & 2) || DOWN(VK_LMENU) || (!ag && DOWN(VK_MENU));
-    ctl = !ag && (DOWN(VK_CONTROL) || DOWN(VK_LCONTROL) || DOWN(VK_RCONTROL));
-    if (win || alt || ctl || (ag && vk == VK_SPACE) || !Permitida(vk)) return 1;
-    g_tecla[vk] = 1;
+    }
+    if (vk == VK_SHIFT || vk == VK_CONTROL || (vk >= VK_LSHIFT && vk <= VK_RCONTROL))
+        return CallNextHookEx(g_hook, c, w, l);
+    if (!abajo) { pasa = *pp; *pp = FALSE; return pasa ? CallNextHookEx(g_hook, c, w, l) : 1; }
+    if (DOWN(VK_LWIN) || DOWN(VK_RWIN) || ((DOWN(VK_CONTROL) || DOWN(VK_MENU)) && !(PERMITIR_ALTGR && DOWN(VK_RMENU))) || !Permitida(vk))
+        return 1;
+    *pp = TRUE;
     return CallNextHookEx(g_hook, c, w, l);
 }
 
-void Finalizar(void) {
-    HANDLE p, s;
-    if (!InterlockedExchange(&g_activo, 0) && !g_ev[0] && !g_ev[1]) return;
-    if (g_th) { PostThreadMessage(g_hilo, WM_QUIT, 0, 0); WaitForSingleObject(g_th, 3000); CloseHandle(g_th); g_th = NULL; }
-    if (g_otroUsr) { Politicas(0, 1, 1); g_otroUsr = 0; }
-    p = (HANDLE)InterlockedExchangePointer((PVOID volatile *)&g_ev[0], NULL);
-    s = (HANDLE)InterlockedExchangePointer((PVOID volatile *)&g_ev[1], NULL);
-    if (s) { if (p) SetEvent(s); CloseHandle(s); }
-    if (p) { WaitForSingleObject(p, 5000); CloseHandle(p); }
+static VOID CALLBACK Tick(HWND h, UINT m, UINT_PTR i, DWORD t) {
+    static int n; (void)h; (void)m; (void)i; (void)t;
+    Politicas(TRUE, TRUE);
+    if (++n % 10 == 0) {
+        HHOOK x = SetWindowsHookExA(WH_KEYBOARD_LL, Hook, GetModuleHandle(NULL), 0);
+        if (x) { UnhookWindowsHookEx(g_hook); g_hook = x; }
+    }
 }
 
-static BOOL WINAPI Cierre(DWORD e) {
-    if (e == CTRL_C_EVENT || e == CTRL_BREAK_EVENT) return TRUE;
-    Finalizar(); return FALSE;
-}
+static BOOL WINAPI Cierre(DWORD e) { if (e == CTRL_C_EVENT || e == CTRL_BREAK_EVENT) return TRUE; Restaurar(); return FALSE; }
 
 static DWORD WINAPI Hilo(LPVOID p) {
-    MSG m; int n = 0; UINT_PTR tm; (void)p; g_hilo = GetCurrentThreadId();
+    MSG m; (void)p; g_hilo = GetCurrentThreadId();
     SetThreadPriority(GetCurrentThread(), THREAD_PRIORITY_TIME_CRITICAL);
-    memset(g_tecla, 0, sizeof g_tecla);
-    g_tecla[VK_LWIN] = DOWN(VK_LWIN); g_tecla[VK_RWIN] = DOWN(VK_RWIN); g_tecla[VK_LMENU] = DOWN(VK_LMENU);
-    if (g_otroUsr) Politicas(1, 1, 1);
+    SetTimer(NULL, 0, 2000, Tick);
+    Politicas(TRUE, g_guardia != NULL);
     g_hook = SetWindowsHookExA(WH_KEYBOARD_LL, Hook, GetModuleHandle(NULL), 0);
-    tm = SetTimer(NULL, 0, 2000, NULL); SetEvent(g_listo);
-    while (g_hook && g_activo && GetMessage(&m, NULL, 0, 0) > 0) {
-        if (m.message == WM_TIMER && g_activo) {
-            if (g_otroUsr) Politicas(1, 0, 1);
-            if (++n % 10 == 0) { HHOOK x = SetWindowsHookExA(WH_KEYBOARD_LL, Hook, GetModuleHandle(NULL), 0); if (x) { UnhookWindowsHookEx(g_hook); g_hook = x; } }
-        } else DispatchMessage(&m);
-    }
-    if (tm) KillTimer(NULL, tm);
+    SetEvent(g_listo);
+    while (g_hook && GetMessage(&m, NULL, 0, 0) > 0) DispatchMessage(&m);
     if (g_hook) { UnhookWindowsHookEx(g_hook); g_hook = NULL; }
-    return 0;
+    Restaurar(); return 0;
+}
+
+static BOOL LanzarGuardia(void) {
+    char n[64], args[48]; DWORD pid = GetCurrentProcessId(); BOOL ok;
+    HANDLE h[2], evOk = CreateEventA(NULL, TRUE, FALSE, EvNom(n, "ok", pid));
+    g_evStop = CreateEventA(NULL, TRUE, FALSE, EvNom(n, "stop", pid));
+    sprintf(args, "guardia %lu", (unsigned long)pid);
+    if (!Elevar(args, &g_guardia)) { CloseHandle(evOk); return FALSE; }
+    h[0] = evOk; h[1] = g_guardia;
+    ok = (WaitForMultipleObjects(2, h, FALSE, 120000) == WAIT_OBJECT_0);
+    CloseHandle(evOk);
+    if (!ok) { printf("La ayuda de administrador no confirmo a tiempo.\nPulsa Enter.\n"); getchar(); }
+    return ok;
+}
+
+void Finalizar(void) {
+    if (!g_th) return;
+    PostThreadMessage(g_hilo, WM_QUIT, 0, 0);
+    WaitForSingleObject(g_th, 8000);
+    CerrarH(&g_th);
 }
 
 void Iniciar(void) {
-    DWORD modo; HANDLE in = GetStdHandle(STD_INPUT_HANDLE); char exe[MAX_PATH];
-    if (__argc > 1 && !strcmp(__argv[1], "guardia")) { Guardia((DWORD)atol(__argc > 2 ? __argv[2] : "0")); ExitProcess(0); }
-    if (__argc > 1 && !strcmp(__argv[1], "limpiar")) {
-        if (EsAdmin()) Politicas(0, 1, 0);
-        else { GetModuleFileNameA(NULL, exe, MAX_PATH); HANDLE h = EjecutarOculto("runas", exe, "limpiar"); if (h) { WaitForSingleObject(h, 5000); CloseHandle(h); } }
-        ExitProcess(0);
-    }
+    DWORD modo; HANDLE in = GetStdHandle(STD_INPUT_HANDLE);
+    if (__argc > 1 && !strcmp(__argv[1], "guardia")) { Guardia(__argc > 2 ? __argv[2] : ""); ExitProcess(0); }
+    if (__argc > 1 && !strcmp(__argv[1], "limpiar")) { if (EsAdmin()) Politicas(FALSE, FALSE); else Elevar("limpiar", NULL); ExitProcess(0); }
     if (g_th) return;
-    if (!LanzarGuardia()) { Finalizar(); printf("Se requiere administrador.\nPulsa Enter.\n"); getchar(); ExitProcess(1); }
-    InterlockedExchange(&g_activo, 1); SetConsoleCtrlHandler(Cierre, TRUE);
+    if (!EsAdmin() && !LanzarGuardia()) { Restaurar(); printf("Error al instalar el bloqueo.\n"); getchar(); ExitProcess(1); }
+    SetConsoleCtrlHandler(Cierre, TRUE);
     if (GetConsoleMode(in, &modo)) SetConsoleMode(in, (modo | ENABLE_EXTENDED_FLAGS) & ~ENABLE_QUICK_EDIT_MODE);
+    FlushConsoleInputBuffer(in); /* Limpia teclas pulsadas antes de iniciar */
     g_listo = CreateEvent(NULL, FALSE, FALSE, NULL);
     g_th = CreateThread(NULL, 0, Hilo, NULL, 0, NULL);
-    WaitForSingleObject(g_listo, 5000); CloseHandle(g_listo); g_listo = NULL;
-    if (!g_hook) { Finalizar(); printf("Error al bloquear.\n"); getchar(); ExitProcess(1); }
+    WaitForSingleObject(g_listo, 5000); CerrarH(&g_listo);
+    if (!g_hook) { CerrarH(&g_th); Restaurar(); printf("Error al bloquear.\n"); getchar(); ExitProcess(1); }
     atexit(Finalizar);
 }
 
-/* ==================== 2. VALIDACIONES CARACTER POR CARACTER ==================== */
-static int leer_tecla(void) { int c = _getch(); if (c == 0 || c == 0xE0) { _getch(); return 0; } return c; }
+/* ==================== 2. VALIDACIONES TECLA POR TECLA (CON PUNTEROS) ======== */
+#define LIM_MAX  64
+#define TAM_BUF  (LIM_MAX + 4)
 
-static int en_lista(const char s[], int c) {
-    int i; for (i = 0; s[i]; i++) if (toupper((unsigned char)s[i]) == toupper((unsigned char)c)) return 1;
-    return 0;
+/* El orden importa: (modo % 3) codifica el signo -> 0=positivo, 1=negativo fijo, 2=con signo */
+enum { M_ENT_POS, M_ENT_NEG, M_ENT, M_DEC_POS, M_DEC_NEG, M_DEC, M_LETRAS, M_TEXTO, M_CUALQ };
+
+/* Lee 1 tecla sin eco. Si es prefijo extendido (0 o 0xE0 como flechas/Supr) y
+ * hay segundo byte en cola (_kbhit), lo descarta y devuelve 0 sin bloquearse. */
+static int leer_tecla(void) {
+    int c = _getch();
+    if ((c == 0 || c == 0xE0) && _kbhit()) { _getch(); return 0; }
+    return c;
 }
 
-/* len = indice en buf[]; cuenta = digitos/letras utiles ('-' y '.' no restan cupo) */
-static void leer_tec(char buf[], int modo, int min, int max) {
-    int len = 0, cuenta = 0, pto = 0, num = (modo <= M_DEC), dec = (modo >= M_DEC_POS && modo <= M_DEC);
-    int sig = num ? (modo % 3) : 0, fijo = (sig == 1);
-    if (num && !dec && max > 9) max = 9;
-    if (max > LIM_MAX) max = LIM_MAX;
-    if (max < 1) max = 1;
+/* Busca 'c' en 's' ignorando mayusculas/minusculas y devuelve un PUNTERO al
+ * caracter canonico dentro de 's' (o NULL si no pertenece a la lista). */
+static const char *en_lista(const char *s, int c) {
+    for (; s && *s; s++)
+        if (toupper((unsigned char)*s) == toupper((unsigned char)c)) return s;
+    return NULL;
+}
+
+/* Motor central tecla por tecla basado en puntero cursor (char *p):
+ *   - 'buf' es el inicio del arreglo; 'p' apunta a la siguiente celda libre.
+ *   - 'ini' marca el limite izquierdo de Backspace (protege el '-' fijo).
+ *   - Reglas numericas blindadas:
+ *       * Impide escribir '.' sin digito previo (obliga "0.5", no ".5" ni "-.5").
+ *       * Impide confirmar con Enter si termina en '.' ("5.") o si en modo
+ *         negativo fijo el valor es cero ("-0" o "-0.00"). */
+static void leer_tec(char *buf, int modo, int min, int max) {
+    char *p = buf, *ini;
+    int cuenta = 0, hay_pto = 0, es_num = (modo <= M_DEC);
+    int con_pto = (modo >= M_DEC_POS && modo <= M_DEC), signo = es_num ? (modo % 3) : 0, fijo = (signo == 1);
+
+    if (max > LIM_MAX) max = LIM_MAX; else if (max < 1) max = 1;
     if (min < 1) min = 1; else if (min > max) min = max;
-    if (fijo) { buf[len++] = '-'; putchar('-'); }
+    if (fijo) { *p++ = '-'; putchar('-'); }
+    ini = p;
+
     for (;;) {
         int c = leer_tecla();
+        unsigned char uc = (unsigned char)c;
         if (!c) continue;
         if (c == '\r') {
-            int e = cuenta, t = len;
-            if (modo >= M_TEXTO) while (t > 0 && buf[t - 1] == ' ') { t--; e--; }
-            if (e >= min) break;
+            char *t = p; int eff = cuenta;
+            if (es_num && p > ini && *(p - 1) == '.') continue; /* No permite terminar en '.' */
+            if (fijo) { /* En negativo fijo exige al menos un digito distinto de '0' */
+                const char *q = ini; int no_cero = 0;
+                for (; q < p; q++) if (*q >= '1' && *q <= '9') { no_cero = 1; break; }
+                if (!no_cero) continue;
+            }
+            if (modo >= M_TEXTO) while (t > buf && *(t - 1) == ' ') { t--; eff--; }
+            if (eff >= min) { p = t; break; }
             continue;
         }
         if (c == '\b') {
-            if (len > fijo) {
-                if (num && buf[--len] == '.') pto = 0;
-                else if (!(num && buf[len] == '-')) cuenta--;
+            if (p > ini) {
+                --p;
+                if (es_num && *p == '.') hay_pto = 0;
+                else if (!es_num || *p != '-') cuenta--;
                 printf("\b \b");
             }
             continue;
         }
-        if (num) {
-            if (c >= '0' && c <= '9') { if (cuenta >= max) continue; cuenta++; }
-            else if ((c == '.' || c == ',') && dec && !pto && cuenta < max) { c = '.'; pto = 1; }
-            else if (!(c == '-' && sig == 2 && len == 0)) continue;
-        } else if (modo == M_LETRAS) { if (!ES_LETRA(c) || cuenta >= max) continue; cuenta++; }
-        else if (modo == M_TEXTO) {
-            if (ES_LETRA(c)) { if (cuenta >= max) continue; }
-            else if (c == ' ' && len > 0 && buf[len - 1] != ' ' && cuenta < max) { }
-            else continue;
+        if (es_num) {
+            if (isdigit(uc)) {
+                if (cuenta >= max || (modo == M_ENT_NEG && p == ini && c == '0')) continue;
+                cuenta++;
+            } else if ((c == '.' || c == ',') && con_pto && !hay_pto && cuenta > 0 && *(p - 1) != '-' && cuenta < max) {
+                c = '.'; hay_pto = 1;
+            } else if (!(c == '-' && signo == 2 && p == buf)) continue;
+        } else {
+            int ok = (modo == M_LETRAS) ? isalpha(uc)
+                   : (modo == M_TEXTO)  ? (isalpha(uc) || (c == ' ' && p > buf && *(p - 1) != ' '))
+                   : (isprint(uc) && !(c == ' ' && p == buf));
+            if (!ok || cuenta >= max) continue;
             cuenta++;
-        } else { if (c < 32 || c > 126 || (c == ' ' && !len) || cuenta >= max) continue; cuenta++; }
-        buf[len++] = (char)c; putchar(c);
+        }
+        *p++ = (char)c; putchar(c);
     }
-    if (modo >= M_TEXTO) while (len > 0 && buf[len - 1] == ' ') len--;
-    buf[len] = '\0'; putchar('\n');
+    *p = '\0'; putchar('\n');
 }
 
-long   leer_ent(int m, int max) { char b[TAM_BUF]; leer_tec(b, m, 1, max); return atol(b); }
-double leer_dec(int m, int max) { char b[TAM_BUF]; leer_tec(b, m, 1, max); return atof(b); }
-#define leer_ent_pos(max)      leer_ent(M_ENT_POS, (max))
-#define leer_ent_neg(max)      leer_ent(M_ENT_NEG, (max))
-#define leer_ent_sig(max)      leer_ent(M_ENT,     (max))
-#define leer_dec_pos(max)      leer_dec(M_DEC_POS, (max))
-#define leer_dec_neg(max)      leer_dec(M_DEC_NEG, (max))
-#define leer_dec_sig(max)      leer_dec(M_DEC,     (max))
-#define leer_letras(dest, max) leer_tec((dest), M_LETRAS, 1, (max))
-#define leer_texto(dest, max)  leer_tec((dest), M_TEXTO,  1, (max))
-
-long leer_entero(const char prompt[], long min, long max, int max_dig) {
-    char b[TAM_BUF]; int m = (min < 0 && max < 0) ? M_ENT_NEG : (min < 0 ? M_ENT : M_ENT_POS);
-    for (;;) { long v; printf("%s [%ld a %ld]: ", prompt, min, max); leer_tec(b, m, 1, max_dig); v = atol(b); if (v >= min && v <= max) return v; printf("  Fuera de rango.\n"); }
+/* Funcion unificada de lectura numerica con rango:
+ *   - Si es_dec == 0 muestra limites enteros exactos (%ld) sin notacion cientifica.
+ *   - Si es_dec == 1 muestra hasta 10 cifras significativas limpias (%.10g).
+ *   - Verifica fin de cadena con puntero 'fin' y desbordamiento con 'errno'. */
+static double leer_num(const char *prompt, double min, double max, int max_dig, int es_dec) {
+    char b[TAM_BUF], *fin = NULL;
+    int modo = (es_dec ? M_DEC_POS : M_ENT_POS) + ((min < 0.0 && max < 0.0) ? 1 : (min < 0.0 ? 2 : 0));
+    for (;;) {
+        double v;
+        if (es_dec) printf("%s [%.10g a %.10g]: ", prompt, min, max);
+        else        printf("%s [%ld a %ld]: ", prompt, (long)min, (long)max);
+        leer_tec(b, modo, 1, max_dig);
+        errno = 0;
+        v = es_dec ? strtod(b, &fin) : (double)strtol(b, &fin, 10);
+        if (errno == 0 && fin != b && *fin == '\0' && v >= min && v <= max) return v;
+        if (es_dec) printf("  Fuera de rango (%.10g a %.10g).\n", min, max);
+        else        printf("  Fuera de rango (%ld a %ld).\n", (long)min, (long)max);
+    }
 }
 
-double leer_decimal(const char prompt[], double min, double max, int max_dig) {
-    char b[TAM_BUF]; int m = (min < 0.0 && max < 0.0) ? M_DEC_NEG : (min < 0.0 ? M_DEC : M_DEC_POS);
-    for (;;) { double v; printf("%s [%g a %g]: ", prompt, min, max); leer_tec(b, m, 1, max_dig); v = atof(b); if (v >= min && v <= max) return v; printf("  Fuera de rango.\n"); }
+static double leer_num_libre(int modo, int max) {
+    char b[TAM_BUF]; leer_tec(b, modo, 1, max);
+    return (modo >= M_DEC_POS) ? strtod(b, NULL) : (double)strtol(b, NULL, 10);
 }
 
-void leer_cadena(const char prompt[], char dest[], int min, int max, int modo) {
-    printf("%s [%d a %d caracteres]: ", prompt, min, max); leer_tec(dest, modo, min, max);
+/* --- Sub-bloque A: Numeros (en '-' y '.' NO cuentan como digito) ---
+ * Las macros (#define) son atajos que el preprocesador reemplaza antes de compilar
+ * para evitar escribir funciones repetidas; los parentesis protegen expresiones. */
+#define MAX_ENT_POS 6
+#define MAX_ENT_NEG 6
+#define MAX_ENT     6
+#define MAX_DEC_POS 6
+#define MAX_DEC_NEG 6
+#define MAX_DEC     6
+
+#define leer_ent_pos(max)             ((long)leer_num_libre(M_ENT_POS, (max)))
+#define leer_ent_neg(max)             ((long)leer_num_libre(M_ENT_NEG, (max)))
+#define leer_ent_sig(max)             ((long)leer_num_libre(M_ENT,     (max)))
+#define leer_dec_pos(max)             leer_num_libre(M_DEC_POS, (max))
+#define leer_dec_neg(max)             leer_num_libre(M_DEC_NEG, (max))
+#define leer_dec_sig(max)             leer_num_libre(M_DEC,     (max))
+#define leer_entero(pr, mn, mx, dig)  ((long)leer_num((pr), (double)(mn), (double)(mx), (dig), 0))
+#define leer_decimal(pr, mn, mx, dig) leer_num((pr), (mn), (mx), (dig), 1)
+#define leer_op_num(min, max)         leer_opcion_num((min), (max))
+
+int leer_opcion_num(char min, char max) {
+    for (;;) { int c = leer_tecla(); if (c >= min && c <= max) { printf("%c\n", c); return c - '0'; } }
 }
 
-char leer_caracter(const char prompt[], const char perm[]) {
-    int c = 0, hay = 0, i; printf("%s [", prompt);
-    if (perm[0]) for (i = 0; perm[i]; i++) printf("%s%c", i ? "/" : "", perm[i]); else printf("1 car");
+/* --- Sub-bloque B: Cadenas y caracteres --- */
+#define MAX_LETRAS 15
+#define MAX_TEXTO  30
+#define MAX_CUALQ  30
+
+#define leer_letras(dest, max)        leer_tec((dest), M_LETRAS, 1, (max))
+#define leer_texto(dest, max)         leer_tec((dest), M_TEXTO,  1, (max))
+
+void leer_cadena(const char *prompt, char *dest, int min, int max, int modo) {
+    printf("%s [%d a %d caracteres]: ", prompt, min, max);
+    leer_tec(dest, modo, min, max);
+}
+
+/* Si 'permitidos' tiene lista (ej: "SN") y el usuario escribe 's', en_lista()
+ * devuelve el puntero al 'S' de "SN", normalizando mayusculas automaticamente. */
+char leer_caracter(const char *prompt, const char *permitidos) {
+    int c = 0; const char *p, *m;
+    printf("%s [", prompt);
+    if (permitidos && *permitidos) for (p = permitidos; *p; p++) printf("%s%c", p == permitidos ? "" : "/", *p);
+    else printf("1 caracter");
     printf("]: ");
     for (;;) {
         int k = leer_tecla();
-        if (k == '\r' && hay) { putchar('\n'); return (char)c; }
-        if (k == '\b' && hay) { hay = 0; printf("\b \b"); continue; }
-        if (!hay && k >= 32 && k <= 126 && (!perm[0] || en_lista(perm, k))) { c = k; hay = 1; putchar(c); }
+        if (k == '\r' && c) { putchar('\n'); return (char)c; }
+        if (k == '\b' && c) { c = 0; printf("\b \b"); continue; }
+        if (!c && isprint((unsigned char)k)) {
+            if (permitidos && *permitidos) { m = en_lista(permitidos, k); if (!m) continue; k = (unsigned char)*m; }
+            c = k; putchar(c);
+        }
     }
 }
 
-int  leer_opcion_num(char min, char max) { for (;;) { int c = leer_tecla(); if (c >= min && c <= max) { printf("%c\n", c); return c - '0'; } } }
-char leer_opcion_letra(const char v[])   { for (;;) { int c = leer_tecla(); if (c && en_lista(v, c)) { c = toupper((unsigned char)c); printf("%c\n", c); return (char)c; } } }
-int  desea_repetir(const char preg[])    { printf("%s (S/N): ", preg); return leer_opcion_letra("SN") == 'S'; }
+char leer_opcion_letra(const char *val) {
+    for (;;) { const char *m = en_lista(val, leer_tecla()); if (m) { printf("%c\n", *m); return *m; } }
+}
 
-/* ==================== 3. PROGRAMA PRINCIPAL ==================== */
+int desea_repetir(const char *preg) { printf("%s (S/N): ", preg); return leer_opcion_letra("SN") == 'S'; }
+
+/* ==================== 3. PROGRAMA DE PRUEBA ================================= */
+
 int main(void) {
     char cad[TAM_BUF], ch; long ent; double dec; int opc;
     Iniciar();
     do {
-        printf("\n1)Entero 2)Decimal 3)Cadena 4)Caracter 0)Salir: ");
+        printf("\n=== MENU DE PRUEBAS (Bloqueo activo, validaciones con punteros) ===\n");
+        printf("1) Enteros  2) Decimales  3) Cadenas  4) Caracter/Letras  0) Salir\nOpcion: ");
         opc = leer_opcion_num('0', '4');
-        if (opc == 1)      { ent = leer_entero("Entero", -1000, 1000, MAX_ENT); printf("  = %ld\n", ent); }
-        else if (opc == 2) { dec = leer_decimal("Decimal", -999.99, 999.99, MAX_DEC); printf("  = %g\n", dec); }
-        else if (opc == 3) { leer_cadena("Nombre", cad, 2, MAX_TEXTO, M_TEXTO); printf("  = \"%s\"\n", cad); }
-        else if (opc == 4) { ch = leer_caracter("Opcion", "SN"); printf("  = '%c'\n", ch); }
-    } while (opc != 0 && desea_repetir("Continuar?"));
+        if (opc == 1) {
+            printf("Entero positivo (max %d dig): ", MAX_ENT_POS); ent = leer_ent_pos(MAX_ENT_POS); printf("  -> %ld\n", ent);
+            printf("Entero negativo (max %d dig): ", MAX_ENT_NEG); ent = leer_ent_neg(MAX_ENT_NEG); printf("  -> %ld\n", ent);
+            printf("Entero con signo (max %d dig): ", MAX_ENT);    ent = leer_ent_sig(MAX_ENT);     printf("  -> %ld\n", ent);
+            ent = leer_entero("Entero con rango", -1000, 1000, MAX_ENT); printf("  -> %ld\n", ent);
+        } else if (opc == 2) {
+            printf("Decimal positivo (max %d dig): ", MAX_DEC_POS); dec = leer_dec_pos(MAX_DEC_POS); printf("  -> %g\n", dec);
+            printf("Decimal negativo (max %d dig): ", MAX_DEC_NEG); dec = leer_dec_neg(MAX_DEC_NEG); printf("  -> %g\n", dec);
+            printf("Decimal con signo (max %d dig): ", MAX_DEC);    dec = leer_dec_sig(MAX_DEC);     printf("  -> %g\n", dec);
+            dec = leer_decimal("Decimal con rango", -999.99, 999.99, MAX_DEC); printf("  -> %g\n", dec);
+        } else if (opc == 3) {
+            printf("Solo letras (max %d): ", MAX_LETRAS); leer_letras(cad, MAX_LETRAS); printf("  -> \"%s\"\n", cad);
+            leer_cadena("Letras y espacios", cad, 2, MAX_TEXTO, M_TEXTO); printf("  -> \"%s\"\n", cad);
+            leer_cadena("Texto libre (@ # $ %% / + -)", cad, 1, MAX_CUALQ, M_CUALQ); printf("  -> \"%s\"\n", cad);
+        } else if (opc == 4) {
+            ch = leer_caracter("Caracter permitido", "SN"); printf("  -> '%c'\n", ch);
+            printf("Elige letra instantanea (A/B/V): "); ch = leer_opcion_letra("ABV"); printf("  -> '%c'\n", ch);
+        }
+    } while (opc != 0 && desea_repetir("Volver al menu?"));
     Finalizar();
     return 0;
 }

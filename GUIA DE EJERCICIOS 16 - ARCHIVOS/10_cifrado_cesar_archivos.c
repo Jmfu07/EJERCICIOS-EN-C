@@ -5,8 +5,7 @@
  * ============================================================================ */
 #include <stdio.h>
 #include <stdlib.h>
-#include <string.h>
-#include <conio.h>
+#include <ctype.h>
 
 #define ARCH_PLAIN "mensaje_original.txt"
 #define ARCH_CIF   "mensaje_cifrado.txt"
@@ -40,8 +39,8 @@ static int transformar_cesar(const char *src, const char *dst, int desp) {
     if (!in || !out) { if (in) fclose(in); if (out) fclose(out); return 0; }
     desp = ((desp % 26) + 26) % 26;
     while ((c = fgetc(in)) != EOF) {
-        if (c >= 'A' && c <= 'Z') c = 'A' + (c - 'A' + desp) % 26;
-        else if (c >= 'a' && c <= 'z') c = 'a' + (c - 'a' + desp) % 26;
+        if (isupper((unsigned char)c)) c = 'A' + (c - 'A' + desp) % 26;
+        else if (islower((unsigned char)c)) c = 'a' + (c - 'a' + desp) % 26;
         fputc(c, out);
     }
     fclose(in); fclose(out);

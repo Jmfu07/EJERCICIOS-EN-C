@@ -1,9 +1,24 @@
 /* ============================================================================
  * GUIA DE EJERCICIOS 17 (PUNTEROS) - EJERCICIO 02:
- * Aritmetica de punteros sobre arreglos (sin notacion []):
- *   - En C, el nombre de un arreglo (datos) decae al puntero de su primer
- *     elemento (&datos[0]).
- *   - Sumar 1 a un (int *) avanza sizeof(int) bytes (al siguiente entero).
+ * ARITMETICA DE PUNTEROS SOBRE ARREGLOS (p + 1, p++, *(p + i), p2 - p1)
+ *
+ * TEORIA RAPIDA (como vive un arreglo en memoria):
+ *   En C, el nombre de un arreglo (datos) equivale a &datos[0].
+ *   Si int *p = datos (y cada int mide 4 bytes):
+ *     - p     apunta a datos[0] (ej: 0x2000)
+ *     - p + 1 apunta a datos[1] (ej: 0x2004 -> salta sizeof(int), NO 1 byte!)
+ *     - *(p + i) es exactamente igual a datos[i]
+ *     - Restar dos punteros del mismo arreglo (hallado - datos) da el INDICE.
+ *
+ * POR QUE SIRVE ESTO EN LA PRACTICA:
+ *   1) Evitas copiar el arreglo al llamar funciones: solo pasas la direccion
+ *      del primer elemento (8 bytes) en vez de duplicar todos los datos.
+ *   2) Puedes modificar el arreglo en su propia memoria (invertir_ptr cambia
+ *      los extremos in-place sin crear un segundo arreglo auxiliar).
+ *   3) 'const int *' protege los datos en funciones de solo lectura (mostrar,
+ *      sumar, buscar): el compilador impide alterarlos por accidente.
+ *   4) Devolver (const int *) al buscar te da la ubicacion real o NULL si no
+ *      existe, sin inventar codigos magicos como -1.
  * ============================================================================ */
 #include "validaciones_punteros.h"
 

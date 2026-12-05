@@ -1,22 +1,19 @@
 /* ============================================================================
  * GUIA DE EJERCICIOS 16 (ARCHIVOS) - EJERCICIO 08:
- * Sistema de inventario con ARCHIVOS BINARIOS (fwrite, fread, fseek, ftell):
- * alta, listado, busqueda por codigo, modificacion directa in-place y baja.
+ * Sistema de inventario con ARCHIVOS BINARIOS (fwrite, fread, fseek, ftell)
+ * SIN ESTRUCTURAS: cada registro se guarda como 4 campos fijos consecutivos
+ * (int codigo + char nombre[40] + int stock + double precio), evitando padding
+ * de memoria y bytes basura en disco.
  * ============================================================================ */
 #include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
 #include <conio.h>
 
-#define ARCH_BIN "inventario.dat"
-#define ARCH_TMP "inventario_tmp.dat"
-
-typedef struct {
-    int codigo;
-    char nombre[40];
-    int stock;
-    double precio;
-} Producto;
+#define ARCH_BIN  "inventario.dat"
+#define ARCH_TMP  "inventario_tmp.dat"
+#define NOM_LEN   40
+#define REG_BYTES ((long)(sizeof(int) + NOM_LEN + sizeof(int) + sizeof(double)))
 
 static int leer_int_rango(const char *msg, int min, int max) {
     char buf[32]; long v; char *fin;
@@ -41,35 +38,58 @@ static double leer_double_pos(const char *msg) {
     }
 }
 
+/* Lee un registro completo campo por campo desde el archivo binario. */
+static int leer_reg(FILE *f, int *cod, char *nom, int *stock, double *precio) {
+    return fread(cod, sizeof(int), 1, f) == 1
+        && fread(nom, 1, NOM_LEN, f) == NOM_LEN
+        && fread(stock, sizeof(int), 1, f) == 1
+        && fread(precio, sizeof(double), 1, f) == 1;
+}
+
+/* Escribe un registro completo campo por campo en el archivo binario. */
+static void escribir_reg(FILE *f, int cod, const char *nom, int stock, double precio) {
+    char nom_fijo[NOM_LEN];
+    memset(nom_fijo, 0, sizeof nom_fijo);
+    strncpy(nom_fijo, nom, NOM_LEN - 1);
+    fwrite(&cod, sizeof(int), 1, f);
+    fwrite(nom_fijo, 1, NOM_LEN, f);
+    fwrite(&stock, sizeof(int), 1, f);
+    fwrite(&precio, sizeof(double), 1, f);
+}
+
 static void agregar_producto(void) {
-    Producto p;
+    int cod, stock;
+    double precio;
+    char nom[NOM_LEN];
     FILE *f = fopen(ARCH_BIN, "ab");
     if (!f) { printf("  [Error] No se pudo abrir '%s'.\n", ARCH_BIN); return; }
-    p.codigo = leer_int_rango("  Codigo", 1, 99999);
+    cod = leer_int_rango("  Codigo", 1, 99999);
     printf("  Nombre del producto: ");
-    if (!fgets(p.nombre, sizeof p.nombre, stdin)) { fclose(f); return; }
-    p.nombre[strcspn(p.nombre, "\r\n")] = '\0';
-    if (p.nombre[0] == '\0') strcpy(p.nombre, "SinNombre");
-    p.stock  = leer_int_rango("  Stock inicial", 0, 100000);
-    p.precio = leer_double_pos("  Precio unitario ($)");
-    fwrite(&p, sizeof p, 1, f);
+    if (!fgets(nom, sizeof nom, stdin)) { fclose(f); return; }
+    nom[strcspn(nom, "\r\n")] = '\0';
+    if (nom[0] == '\0') strcpy(nom, "SinNombre");
+    stock  = leer_int_rango("  Stock inicial", 0, 100000);
+    precio = leer_double_pos("  Precio unitario ($)");
+    escribir_reg(f, cod, nom, stock, precio);
     fclose(f);
-    printf("  [OK] Producto guardado en binario.\n");
+    printf("  [OK] Producto guardado en binario (%ld bytes).\n", REG_BYTES);
 }
 
 static void listar_productos(void) {
     FILE *f = fopen(ARCH_BIN, "rb");
-    Producto p;
+    int cod, stock, n = 0;
+    double precio;
+    char nom[NOM_LEN];
     long total_bytes;
-    int n = 0;
     if (!f) { printf("  (Inventario vacio)\n"); return; }
     fseek(f, 0, SEEK_END);
     total_bytes = ftell(f);
     rewind(f);
     printf("\n%-6s | %-28s | %-6s | %-10s\n", "COD", "PRODUCTO", "STOCK", "PRECIO");
     printf("-------+------------------------------+--------+-----------\n");
-    while (fread(&p, sizeof p, 1, f) == 1) {
-        printf("%-6d | %-28s | %-6d | $%9.2f\n", p.codigo, p.nombre, p.stock, p.precio);
+    while (leer_reg(f, &cod, nom, &stock, &precio)) {
+        nom[NOM_LEN - 1] = '\0';
+        printf("%-6d | %-28s | %-6d | $%9.2f\n", cod, nom, stock, precio);
         n++;
     }
     printf("Total registros: %d (%ld bytes)\n", n, total_bytes);
@@ -78,17 +98,19 @@ static void listar_productos(void) {
 
 static void modificar_producto(void) {
     FILE *f = fopen(ARCH_BIN, "r+b");
-    Producto p;
-    int cod, hallado = 0;
+    int cod, rcod, stock, hallado = 0;
+    double precio;
+    char nom[NOM_LEN];
     if (!f) { printf("  (Inventario vacio)\n"); return; }
     cod = leer_int_rango("  Codigo a modificar", 1, 99999);
-    while (fread(&p, sizeof p, 1, f) == 1) {
-        if (p.codigo == cod) {
-            printf("  Actual: %s | Stock: %d | Precio: $%.2f\n", p.nombre, p.stock, p.precio);
-            p.stock  = leer_int_rango("  Nuevo stock", 0, 100000);
-            p.precio = leer_double_pos("  Nuevo precio ($)");
-            fseek(f, -(long)sizeof p, SEEK_CUR);
-            fwrite(&p, sizeof p, 1, f);
+    while (leer_reg(f, &rcod, nom, &stock, &precio)) {
+        if (rcod == cod) {
+            nom[NOM_LEN - 1] = '\0';
+            printf("  Actual: %s | Stock: %d | Precio: $%.2f\n", nom, stock, precio);
+            stock  = leer_int_rango("  Nuevo stock", 0, 100000);
+            precio = leer_double_pos("  Nuevo precio ($)");
+            fseek(f, -REG_BYTES, SEEK_CUR);
+            escribir_reg(f, rcod, nom, stock, precio);
             hallado = 1;
             break;
         }
@@ -99,19 +121,27 @@ static void modificar_producto(void) {
 
 static void eliminar_producto(void) {
     FILE *fin = fopen(ARCH_BIN, "rb"), *fout;
-    Producto p;
-    int cod, hallado = 0;
+    int cod, rcod, stock, hallado = 0;
+    double precio;
+    char nom[NOM_LEN];
     if (!fin) { printf("  (Inventario vacio)\n"); return; }
     fout = fopen(ARCH_TMP, "wb");
     if (!fout) { fclose(fin); return; }
     cod = leer_int_rango("  Codigo a eliminar", 1, 99999);
-    while (fread(&p, sizeof p, 1, fin) == 1) {
-        if (p.codigo == cod) { hallado = 1; continue; }
-        fwrite(&p, sizeof p, 1, fout);
+    while (leer_reg(fin, &rcod, nom, &stock, &precio)) {
+        if (rcod == cod) { hallado = 1; continue; }
+        escribir_reg(fout, rcod, nom, stock, precio);
     }
-    fclose(fin); fclose(fout);
-    remove(ARCH_BIN); rename(ARCH_TMP, ARCH_BIN);
-    printf(hallado ? "  [OK] Producto eliminado.\n" : "  [Aviso] Codigo no encontrado.\n");
+    fclose(fin);
+    fclose(fout);
+    if (hallado) {
+        remove(ARCH_BIN);
+        rename(ARCH_TMP, ARCH_BIN);
+        printf("  [OK] Producto eliminado.\n");
+    } else {
+        remove(ARCH_TMP);
+        printf("  [Aviso] Codigo no encontrado.\n");
+    }
 }
 
 int main(void) {

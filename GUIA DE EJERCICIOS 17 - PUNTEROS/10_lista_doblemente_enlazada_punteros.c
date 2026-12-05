@@ -1,9 +1,18 @@
 /* ============================================================================
  * GUIA DE EJERCICIOS 17 (PUNTEROS) - EJERCICIO 10:
- * Lista doblemente enlazada con punteros (ant / sig):
- *   Cada nodo guarda dos enlaces: 'ant' (al nodo previo) y 'sig' (al siguiente).
- *   Esto permite recorrer la lista en ambos sentidos y desconectar cualquier
- *   nodo directamente enlazando su vecino anterior con su vecino siguiente.
+ * LISTA DOBLEMENTE ENLAZADA CON PUNTEROS (ant / sig) Y (NodoD **)
+ *
+ * TEORIA RAPIDA (como se ven los enlaces dobles en memoria):
+ *   NULL <- [ant | 10 | sig] <-> [ant | 20 | sig] <-> [ant | 30 | sig] -> NULL
+ *            ^ ini                                     ^ fin
+ *
+ * POR QUE SIRVE GUARDAR DOS PUNTEROS (ant Y sig) EN CADA NODO:
+ *   1) Puedes recorrer hacia adelante Y hacia atras (como el boton Atras y
+ *      Adelante de un navegador, una lista de musica o Deshacer/Rehacer).
+ *   2) En una lista simple, si quieres borrar un nodo 'p', tienes que volver
+ *      a recorrer desde el inicio para encontrar al nodo anterior. Aqui 'p'
+ *      ya conoce a su anterior (p->ant) y a su siguiente (p->sig), asi que se
+ *      desconecta al instante conectando directamente a sus dos vecinos.
  * ============================================================================ */
 #include "validaciones_punteros.h"
 

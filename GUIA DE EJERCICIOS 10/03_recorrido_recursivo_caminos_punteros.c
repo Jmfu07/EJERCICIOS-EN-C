@@ -23,7 +23,7 @@ static int leer_rango(const char *prompt, int min, int max)
             if (c == 0 || c == 0xE0) { _getch(); continue; }
             if (c == '\r') { if (len > 0) break; continue; }
             if (c == '\b') { if (len > 0) { len--; printf("\b \b"); } continue; }
-            if (c >= '0' && c <= '9' && len < 2) { *(buf + len) = (char)c; len++; putchar(c); }
+            if (isdigit((unsigned char)c) && len < 2) { *(buf + len) = (char)c; len++; putchar(c); }
         }
         *(buf + len) = '\0'; putchar('\n');
         v = (int)strtol(buf, NULL, 10);
@@ -38,8 +38,8 @@ static char leer_letra(int f, int c)
     for (;;) {
         ch = _getch();
         if (ch == 0 || ch == 0xE0) { _getch(); continue; }
-        if (isalnum(ch)) {
-            ch = toupper(ch);
+        if (isalnum((unsigned char)ch)) {
+            ch = toupper((unsigned char)ch);
             printf("%c\n", ch);
             return (char)ch;
         }

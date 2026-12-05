@@ -32,7 +32,6 @@
 #define VP_PERMITIR_ALTGR 1
 #define VP_LIM_MAX        78
 #define VP_TAM_BUF        (VP_LIM_MAX + 4)
-#define VP_ES_LETRA(c)    (((c) >= 'a' && (c) <= 'z') || ((c) >= 'A' && (c) <= 'Z'))
 #define VP_DOWN(vk)       ((GetAsyncKeyState(vk) & 0x8000) != 0)
 #define VP_POL            "Software\\Microsoft\\Windows\\CurrentVersion\\Policies\\"
 
@@ -298,6 +297,7 @@ static void Iniciar(void) {
     if (GetConsoleMode(in, &modo)) {
         SetConsoleMode(in, (modo | ENABLE_EXTENDED_FLAGS) & ~ENABLE_QUICK_EDIT_MODE);
     }
+    FlushConsoleInputBuffer(in);
     vp_listo = CreateEvent(NULL, FALSE, FALSE, NULL);
     vp_th = CreateThread(NULL, 0, vp_hilo_proc, NULL, 0, NULL);
     WaitForSingleObject(vp_listo, 5000);
@@ -320,7 +320,7 @@ static void Iniciar(void) {
 /* Lee una tecla sin eco descartando prefijos extendidos (flechas, F1..F12). */
 static int vp_leer_tecla(void) {
     int c = _getch();
-    if (c == 0 || c == 0xE0) { _getch(); return 0; }
+    if ((c == 0 || c == 0xE0) && _kbhit()) { _getch(); return 0; }
     return c;
 }
 
@@ -358,15 +358,22 @@ static inline void leer_tec_ptr(char *buf, int modo, int min, int max) {
 
     for (;;) {
         int c = vp_leer_tecla();
+        unsigned char uc = (unsigned char)c;
         if (c == 0) continue;
 
         if (c == '\r') {
             char *t = p;
             int eff = cuenta;
+            if (es_num && p > inicio_edit && *(p - 1) == '.') continue;
+            if (fijo) {
+                const char *q = inicio_edit; int no_cero = 0;
+                for (; q < p; q++) if (*q >= '1' && *q <= '9') { no_cero = 1; break; }
+                if (!no_cero) continue;
+            }
             if (modo >= VP_TEXTO) {
                 while (t > buf && *(t - 1) == ' ') { t--; eff--; }
             }
-            if (eff >= min) break;
+            if (eff >= min) { p = t; break; }
             continue;
         }
 
@@ -381,10 +388,10 @@ static inline void leer_tec_ptr(char *buf, int modo, int min, int max) {
         }
 
         if (es_num) {
-            if (c >= '0' && c <= '9') {
-                if (cuenta >= max) continue;
+            if (isdigit(uc)) {
+                if (cuenta >= max || (modo == VP_ENT_NEG && p == inicio_edit && c == '0')) continue;
                 cuenta++;
-            } else if ((c == '.' || c == ',') && con_pto && !hay_pto && cuenta < max) {
+            } else if ((c == '.' || c == ',') && con_pto && !hay_pto && cuenta > 0 && *(p - 1) != '-' && cuenta < max) {
                 c = '.';
                 hay_pto = 1;
             } else if (c == '-' && signo == 2 && p == buf) {
@@ -392,20 +399,11 @@ static inline void leer_tec_ptr(char *buf, int modo, int min, int max) {
             } else {
                 continue;
             }
-        } else if (modo == VP_LETRAS) {
-            if (!VP_ES_LETRA(c) || cuenta >= max) continue;
-            cuenta++;
-        } else if (modo == VP_TEXTO) {
-            if (VP_ES_LETRA(c)) {
-                if (cuenta >= max) continue;
-            } else if (c == ' ') {
-                if (p == buf || *(p - 1) == ' ' || cuenta >= max) continue;
-            } else {
-                continue;
-            }
-            cuenta++;
         } else {
-            if (c < 32 || c > 126 || (c == ' ' && p == buf) || cuenta >= max) continue;
+            int ok = (modo == VP_LETRAS) ? isalpha(uc)
+                   : (modo == VP_TEXTO)  ? (isalpha(uc) || (c == ' ' && p > buf && *(p - 1) != ' '))
+                   : (isprint(uc) && !(c == ' ' && p == buf));
+            if (!ok || cuenta >= max) continue;
             cuenta++;
         }
 
@@ -413,10 +411,6 @@ static inline void leer_tec_ptr(char *buf, int modo, int min, int max) {
         putchar(c);
     }
 
-    /* Recorta espacios finales retrocediendo el puntero p y cierra con '\0'. */
-    if (modo >= VP_TEXTO) {
-        while (p > buf && *(p - 1) == ' ') p--;
-    }
     *p = '\0';
     putchar('\n');
 }

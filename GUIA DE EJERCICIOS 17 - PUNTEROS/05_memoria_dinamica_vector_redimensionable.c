@@ -1,8 +1,20 @@
 /* ============================================================================
  * GUIA DE EJERCICIOS 17 (PUNTEROS) - EJERCICIO 05:
- * Vector dinamico redimensionable con malloc / realloc:
- *   - Crece automaticamente duplicando su capacidad cuando se llena.
- *   - Permite agregar al final, insertar en cualquier indice y eliminar.
+ * PUNTERO DOBLE (int **) PARA REDIMENSIONAR MEMORIA DINAMICA (malloc / realloc)
+ *
+ * TEORIA RAPIDA (por que hace falta int ** y no basta int *):
+ *   En main() tenemos:   int *vec = NULL;
+ *   Cuando llamamos a realloc(), el sistema puede mover el bloque a otra
+ *   direccion nueva. Si pasaramos (int *v), la funcion solo recibiria una
+ *   COPIA de la direccion y 'vec' en main() nunca se enteraria del cambio.
+ *   Al pasar (&vec) como (int **v), la funcion escribe (*v = tmp) y actualiza
+ *   el puntero real 'vec' de main().
+ *
+ * POR QUE SIRVE UN VECTOR REDIMENSIONABLE EN LA PRACTICA:
+ *   Cuando NO sabes cuantos datos llegaran (ej: lecturas de un archivo, lista
+ *   de compras, contactos), empezar con capacidad 4 y duplicarla con realloc()
+ *   te deja crecer sin limite fijo y sin desperdiciar memoria desde el inicio.
+ *   (Asi funciona internamente std::vector en C++ y ArrayList en Java).
  * ============================================================================ */
 #include "validaciones_punteros.h"
 

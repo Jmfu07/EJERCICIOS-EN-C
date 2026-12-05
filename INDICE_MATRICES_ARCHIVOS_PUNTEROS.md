@@ -25,19 +25,24 @@ Este documento reúne **todos** los ejercicios del repositorio correspondientes 
 
 ---
 
-## 2. PUNTEROS Y MEMORIA DINÁMICA — 37 ejercicios
+## 2. PUNTEROS Y MEMORIA DINÁMICA — 42 ejercicios
 
-### `GUIA DE EJERCICIOS 17 - PUNTEROS/` (10 ejercicios dedicados)
+### `GUIA DE EJERCICIOS 17 - PUNTEROS/` (15 ejercicios dedicados + `validaciones_punteros.h`)
 1. `01_fundamentos_y_paso_por_referencia.c` — Direcciones (`&`), desreferenciación (`*`), `swap`, cociente/resto y mín/máx por referencia.
 2. `02_aritmetica_punteros_arreglos.c` — Recorrido, suma, promedio, inversión *in-place* y búsqueda usando solo `*(p + i)` (sin `[]`).
 3. `03_cadenas_con_punteros.c` — `mi_strlen`, `mi_strcpy`, `mi_strcat`, `mi_strcmp`, `mi_strrev` y vocales/consonantes con `char *`.
-4. `04_ordenamiento_y_busqueda_punteros.c` — Ordenamiento por selección con punteros y búsqueda binaria devolviendo `int *`.
-5. `05_memoria_dinamica_vector_redimensionable.c` — Vector dinámico con `malloc` y `realloc` (agregar, insertar, eliminar y liberar).
-6. `06_matriz_dinamica_doble_puntero.c` — Matrices dinámicas con `int **`, transpuesta, suma por fila y liberación ordenada.
+4. `04_ordenamiento_y_busqueda_punteros.c` — Ordenamiento por selección con punteros y búsqueda binaria `[izq, der)` devolviendo `int *`.
+5. `05_memoria_dinamica_vector_redimensionable.c` — Vector dinámico con `malloc`, `realloc` y puntero doble `int **`.
+6. `06_matriz_dinamica_doble_puntero.c` — Matrices dinámicas con `int **`, transpuesta, suma por fila/columna y liberación ordenada.
 7. `07_punteros_a_funciones_calculadora_y_orden.c` — Arreglo de punteros a función y ordenamiento genérico con *callback*.
-8. `08_estructuras_con_punteros_crud.c` — Arreglo dinámico de `Estudiante *` con operador flecha (`->`), búsqueda y ordenamiento.
+8. `08_estructuras_con_punteros_crud.c` — Arreglo dinámico de `Estudiante *` con operador flecha (`->`), validación de cédula única, búsqueda y ordenamiento.
 9. `09_pila_y_cola_dinamicas_punteros.c` — Pila (LIFO) y Cola (FIFO) dinámicas con nodos y punteros dobles (`Nodo **`).
 10. `10_lista_doblemente_enlazada_punteros.c` — Lista doblemente enlazada (`ant` / `sig`) con inserción, eliminación y recorrido bidireccional.
+11. `11_punteros_const_y_solo_lectura.c` — Punteros `const` (`const double *` vs `double * const`) con estadísticas y bonificación de notas.
+12. `12_puntero_generico_void_y_swap_generico.c` — Puntero genérico `void *`, `swap_generico` con `memcpy` y *casts*.
+13. `13_puntero_nulo_y_seguridad_memoria.c` — `NULL`, *dangling pointers*, `liberar_seguro(int **)` y filtro dinámico de pares.
+14. `14_arreglo_de_punteros_cadenas.c` — Arreglo de punteros `char **` ordenando nombres intercambiando solo direcciones.
+15. `15_matriz_estatica_y_puntero_a_fila.c` — Puntero a fila `int (*)[COLS]` y puntero lineal sobre matriz 3×3 (diagonales + máximo y posición).
 
 ### `GUIA DE EJERCICIOS 10/` — Punteros con funciones y matrices (5 ejercicios)
 11. `01_recursividad_diagonales_punteros.c` — Suma recursiva de diagonales usando exclusivamente punteros.

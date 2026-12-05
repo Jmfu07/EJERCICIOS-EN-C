@@ -1,7 +1,19 @@
 /* ============================================================================
  * GUIA DE EJERCICIOS 17 (PUNTEROS) - EJERCICIO 04:
- * Memoria dinamica (malloc), ordenamiento por seleccion con punteros y
- * busqueda binaria segura (rango semiabierto [izq, der) sin UB).
+ * MEMORIA DINAMICA (malloc), ORDENAMIENTO Y BUSQUEDA BINARIA CON PUNTEROS
+ *
+ * TEORIA RAPIDA:
+ *   malloc(n * sizeof(int)) pide al sistema operativo un bloque exacto en el
+ *   HEAP y devuelve su direccion inicial (void *), que guardamos en (int *v).
+ *
+ * POR QUE SIRVE ESTO EN LA PRACTICA:
+ *   1) Con un arreglo estatico (int datos[1000]) desperdicias memoria si el
+ *      usuario solo ingresa 5 numeros, o te quedas corto si pide 1500. Con
+ *      malloc() reservas SOLO los 'n' enteros exactos que pidio el usuario.
+ *   2) En ordenar_seleccion_ptr(), guardar la direccion del minimo (min_p)
+ *      permite intercambiar directamente *i y *min_p sin recalcular indices.
+ *   3) En busqueda_binaria_ptr(), devolver (int *) permite no solo saber si
+ *      el dato existe, sino acceder o modificar *res al instante.
  * ============================================================================ */
 #include "validaciones_punteros.h"
 

@@ -1,12 +1,19 @@
 /* ============================================================================
  * GUIA DE EJERCICIOS 17 (PUNTEROS) - EJERCICIO 07:
- * Punteros a funciones (callbacks):
- *   Un puntero a funcion guarda la direccion de memoria del codigo de una
- *   funcion. Sirve en dos casos muy reales:
- *     1) Tablas de despacho (dispatch tables): elegir una operacion por indice
- *        en un arreglo de funciones sin escribir un switch gigante.
- *     2) Callbacks: pasar el "criterio" (como comparar dos numeros) a una
- *        funcion generica de ordenamiento (igual que qsort de <stdlib.h>).
+ * PUNTEROS A FUNCIONES (CALLBACKS Y TABLAS DE DESPACHO)
+ *
+ * TEORIA RAPIDA:
+ *   No solo las variables viven en memoria: el codigo de tus funciones TAMBIEN
+ *   tiene una direccion en RAM. Un puntero a funcion guarda esa direccion:
+ *     double (*op)(double, double) = sumar;
+ *     op(4, 5);   -> llama a sumar(4, 5)
+ *
+ * POR QUE SIRVE GUARDAR LA DIRECCION DE UNA FUNCION EN LA PRACTICA:
+ *   1) Tablas de despacho: eliges la operacion con ops[op](a, b) en vez de
+ *      escribir un switch/if gigante dificil de mantener.
+ *   2) Callbacks (funciones genericas): escribes ordenar_con_callback() UNA
+ *      sola vez y le pasas cmp_asc o cmp_desc segun lo que necesites (asi
+ *      funcionan qsort() en C y los eventos/hooks de Windows como vp_hook_proc).
  * ============================================================================ */
 #include "validaciones_punteros.h"
 #include <math.h>

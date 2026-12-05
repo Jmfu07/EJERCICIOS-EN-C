@@ -5,6 +5,7 @@
 #include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
+#include <ctype.h>
 #include <conio.h>
 
 #define ARCHIVO_DEF "notas_texto.txt"
@@ -26,7 +27,7 @@ static int leer_entero_rango(const char *msg, int min, int max) {
             if (c == 0 || c == 0xE0) { _getch(); continue; }
             if (c == '\r') { if (len > 0) break; continue; }
             if (c == '\b') { if (len > 0) { len--; printf("\b \b"); } continue; }
-            if (c >= '0' && c <= '9' && len < 4) { buf[len++] = (char)c; putchar(c); }
+            if (isdigit((unsigned char)c) && len < 4) { buf[len++] = (char)c; putchar(c); }
         }
         buf[len] = '\0'; putchar('\n');
         v = (int)strtol(buf, NULL, 10);

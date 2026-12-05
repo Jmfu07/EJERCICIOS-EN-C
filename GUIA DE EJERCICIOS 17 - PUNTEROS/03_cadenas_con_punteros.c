@@ -1,9 +1,18 @@
 /* ============================================================================
  * GUIA DE EJERCICIOS 17 (PUNTEROS) - EJERCICIO 03:
- * Manipulacion de cadenas usando exclusivamente punteros (char *):
- *   En C una cadena es simplemente un bloque contiguo de 'char' terminado en
- *   el caracter nulo '\0'. Por eso todas las funciones de <string.h> trabajan
- *   avanzando punteros char * hasta encontrar '\0'.
+ * CADENAS DE TEXTO CON PUNTEROS (char * y const char *)
+ *
+ * TEORIA RAPIDA (como vive una cadena en memoria):
+ *   En C NO existe el tipo 'string'. Una cadena es una fila de 'char' seguidos
+ *   que termina con el caracter nulo '\0' (codigo 0):
+ *     "HOLA" -> ['H']['O']['L']['A']['\0']
+ *
+ * POR QUE SIRVE MANEJAR CADENAS CON char *:
+ *   1) No necesitas pasar la longitud a cada funcion: avanzas (p++) hasta '\0'.
+ *   2) Puedes trabajar sobre una subcadena sin copiar nada (por ejemplo,
+ *      pasando (s + 3) apuntas directo a partir de la cuarta letra).
+ *   3) Asi funcionan por dentro strlen, strcpy, strcat, strcmp y tu propio
+ *      validador tecla por tecla leer_tec_ptr() en validaciones_punteros.h.
  * ============================================================================ */
 #include "validaciones_punteros.h"
 
@@ -91,8 +100,9 @@ static void contar_vc(const char *s, int *vocales, int *consonantes) {
     *vocales = 0;
     *consonantes = 0;
     for (; *s != '\0'; s++) {
-        int c = tolower((unsigned char)*s);
-        if (c >= 'a' && c <= 'z') {
+        unsigned char uc = (unsigned char)*s;
+        if (isalpha(uc)) {
+            int c = tolower(uc);
             if (c == 'a' || c == 'e' || c == 'i' || c == 'o' || c == 'u') (*vocales)++;
             else (*consonantes)++;
         }

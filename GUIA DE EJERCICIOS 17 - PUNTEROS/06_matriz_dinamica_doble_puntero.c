@@ -1,7 +1,10 @@
 /* ============================================================================
  * GUIA DE EJERCICIOS 17 (PUNTEROS) - EJERCICIO 06:
- * Matriz dinamica con puntero doble (int **):
- *   Como funciona una matriz dinamica int **m de filas x cols en memoria:
+ * MATRIZ DINAMICA CON PUNTERO DOBLE (int **)
+ *
+ * TEORIA RAPIDA (como vive una matriz int **m de filas x cols en memoria):
+ *     m -> [ ptr_fila_0 ] -> [ c0 | c1 | c2 ]
+ *          [ ptr_fila_1 ] -> [ c0 | c1 | c2 ]
  *     - 'm' apunta a un arreglo de 'filas' punteros (cada uno de tipo int *).
  *     - Cada *(m + i) apunta a un bloque de 'cols' enteros (la fila i).
  *     - Por eso *(*(m + i) + j) es equivalente a m[i][j]:
@@ -9,6 +12,13 @@
  *         2) *(m + i)    -> direccion del primer entero de la fila i
  *         3) *(m + i)+j  -> direccion de la columna j dentro de la fila i
  *         4) *(*(m+i)+j) -> valor entero almacenado en (i, j)
+ *
+ * POR QUE SIRVE ESTO EN LA PRACTICA:
+ *   1) Con matrices estaticas (int m[100][100]) debes fijar el tamano maximo
+ *      antes de compilar y pasar siempre el numero de columnas a las funciones.
+ *   2) Con (int **) el usuario elige 'filas' y 'cols' al ejecutar, la misma
+ *      funcion mostrar_matriz(int **m, int f, int c) sirve para CUALQUIER
+ *      tamano, y puedes liberar la memoria cuando terminas de usarla.
  * ============================================================================ */
 #include "validaciones_punteros.h"
 

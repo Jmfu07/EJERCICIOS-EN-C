@@ -1,13 +1,29 @@
 /* ============================================================================
  * GUIA DE EJERCICIOS 17 (PUNTEROS) - EJERCICIO 01:
- * Fundamentos de punteros (&, *) y paso por referencia:
- *   - Direccion de memoria (&) y desreferenciacion (*).
- *   - Intercambio (swap) de dos variables reales.
- *   - Division entera devolviendo cociente y resto a la vez.
- *   - Calculo simultaneo de minimo y maximo de tres numeros.
+ * PUNTERO SIMPLE (int *), OPERADORES (&, *) Y PASO POR REFERENCIA
  *
- * Incluye bloqueo de teclado/Windows y validacion tecla por tecla con punteros
- * desde "validaciones_punteros.h".
+ * TEORIA RAPIDA (la idea base de todos los punteros):
+ *   Imagina la RAM como casilleros numerados:
+ *     int x = 25;     -> En el casillero 0x1004 se guarda el numero 25.
+ *     int *px = &x;   -> px NO guarda 25; guarda la DIRECCION 0x1004 (&x).
+ *     *px = 99;       -> Abre el casillero 0x1004 y cambia su valor a 99.
+ *
+ *   OJO con los DOS usos del asterisco '*':
+ *     1) En una declaracion (int *px;) -> solo avisa que px es un puntero.
+ *     2) En una expresion   (*px = 99) -> accede al valor guardado en esa dir.
+ *
+ * PARA QUE SIRVE GUARDAR DIRECCIONES O CAMBIAR COSAS EN LA MEMORIA:
+ *   1) Modificar variables reales desde otra funcion (en C todo se pasa por
+ *      copia; sin puntero, intercambiar(x, y) no cambiaria nada en main()).
+ *   2) Devolver varios resultados a la vez (como cociente y resto, o min y max).
+ *   3) Evitar copiar arreglos o structs grandes (solo pasas una direccion).
+ *   4) Pedir memoria dinamica del tamano exacto que pida el usuario (malloc).
+ *   5) Conectar estructuras (pilas, colas, listas) y hablar con el SO (Win32).
+ *
+ * EJERCICIO PRACTICO:
+ *   - Mostrar valor, direccion (&x) y desreferenciacion (*px).
+ *   - Intercambiar (swap) dos variables reales en main().
+ *   - Devolver cociente/resto y minimo/maximo en una sola llamada con punteros.
  * ============================================================================ */
 #include "validaciones_punteros.h"
 

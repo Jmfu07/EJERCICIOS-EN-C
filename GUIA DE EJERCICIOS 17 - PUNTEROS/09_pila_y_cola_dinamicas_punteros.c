@@ -1,116 +1,99 @@
 /* ============================================================================
  * GUIA DE EJERCICIOS 17 (PUNTEROS) - EJERCICIO 09:
- * Pila (LIFO) y Cola (FIFO) dinamicas con nodos enlazados y punteros dobles:
- *   Por que usamos Nodo ** (puntero a puntero) en push/pop/enqueue/dequeue:
- *     En main(), 'pila' es un (Nodo *) que guarda la direccion del nodo tope.
- *     Cuando apilamos un nodo nuevo, 'pila' en main() debe pasar a apuntar al
- *     nuevo nodo. Para modificar un (Nodo *) desde otra funcion, debemos pasar
- *     su direccion (&pila), que es de tipo (Nodo **).
+ * PILA (LIFO) Y COLA (FIFO) DINAMICAS CON PUNTEROS (int * / int **, SIN STRUCT)
+ *
+ * TEORIA RAPIDA:
+ *   No hace falta crear 'struct' para tener una Pila (ultimo en entrar, primero
+ *   en salir) ni una Cola (primero en entrar, primero en salir) dinamicas:
+ *     - PILA: un bloque dinamico (int *pila) con su cantidad 'n_pila' y su
+ *       capacidad 'cap_pila'. Push agrega al final; Pop retira del final.
+ *     - COLA: un bloque dinamico (int *cola) con 'n_cola' y 'cap_cola'.
+ *       Enqueue agrega al final; Dequeue retira del frente (*cola) y desplaza
+ *       el bloque con memmove().
+ *
+ * POR QUE USAN PUNTERO DOBLE (int **buf):
+ *   Cuando la pila o la cola se llenan, crecer_bloque() llama a realloc(),
+ *   que puede mover el bloque a otra direccion de RAM. Pasando (&pila) o
+ *   (&cola) como (int **), la funcion actualiza el puntero real de main().
  * ============================================================================ */
 #include "validaciones_punteros.h"
 
-typedef struct Nodo {
-    int dato;
-    struct Nodo *sig; /* Puntero al siguiente nodo enlazado en el heap */
-} Nodo;
-
 /* ----------------------------------------------------------------------------
- * Funcion: push (PILA - LIFO)
- * Para que sirve: Crea un nuevo nodo en el heap y lo coloca en el tope de la pila.
- * Por que recibe (Nodo **tope):
- *   Necesita cambiar adonde apunta 'pila' en main() para que apunte al nodo
- *   recien creado (*tope = n).
+ * Funcion: crecer_bloque
+ * Para que sirve: Duplica la capacidad del bloque dinamico cuando se llena.
+ * Por que recibe (int **buf, int *cap):
+ *   Si realloc() reubica la memoria, *buf actualiza el puntero en main().
  * ---------------------------------------------------------------------------- */
-static int push(Nodo **tope, int val) {
-    Nodo *n = (Nodo *)malloc(sizeof(Nodo));
-    if (!n) return 0;
-    n->dato = val;
-    n->sig = *tope;
-    *tope = n;
+static int crecer_bloque(int **buf, int *cap, int necesario) {
+    int nueva_cap = (*cap == 0) ? 4 : *cap;
+    int *tmp;
+    if (necesario <= *cap) return 1;
+    while (nueva_cap < necesario) nueva_cap *= 2;
+    tmp = (int *)realloc(*buf, (size_t)nueva_cap * sizeof(int));
+    if (!tmp) return 0;
+    *buf = tmp;
+    *cap = nueva_cap;
     return 1;
 }
 
-/* ----------------------------------------------------------------------------
- * Funcion: pop (PILA - LIFO)
- * Para que sirve: Extrae y libera el nodo del tope de la pila.
- * Por que recibe (Nodo **tope, int *salida):
- *   - 'Nodo **tope' permite mover el tope de main() al siguiente nodo (*tope = tmp->sig).
- *   - 'int *salida' devuelve el dato extraido por referencia, dejando el return
- *     libre para indicar si la pila tenia elementos (1) o estaba vacia (0).
- * ---------------------------------------------------------------------------- */
-static int pop(Nodo **tope, int *salida) {
-    Nodo *tmp;
-    if (!*tope) return 0;
-    tmp = *tope;
-    *salida = tmp->dato;
-    *tope = tmp->sig;
-    free(tmp);
+/* PILA (LIFO): apila 'val' en el tope *(pila + *n) redimensionando si hace falta. */
+static int push(int **pila, int *n, int *cap, int val) {
+    if (!crecer_bloque(pila, cap, *n + 1)) return 0;
+    *(*pila + *n) = val;
+    (*n)++;
     return 1;
 }
 
-/* ----------------------------------------------------------------------------
- * Funcion: enqueue (COLA - FIFO)
- * Para que sirve: Inserta un nuevo nodo al final de la cola en tiempo O(1).
- * Por que recibe (Nodo **frente, Nodo **fin):
- *   - Si la cola estaba vacia, ambos punteros (frente y fin) pasan a apuntar al
- *     nuevo nodo. Si no, solo enlazamos (*fin)->sig = n y actualizamos *fin = n.
- * ---------------------------------------------------------------------------- */
-static int enqueue(Nodo **frente, Nodo **fin, int val) {
-    Nodo *n = (Nodo *)malloc(sizeof(Nodo));
-    if (!n) return 0;
-    n->dato = val;
-    n->sig = NULL;
-    if (!*fin) *frente = *fin = n;
-    else { (*fin)->sig = n; *fin = n; }
+/* PILA (LIFO): extrae el ultimo elemento en *salida (paso por referencia). */
+static int pop(int *pila, int *n, int *salida) {
+    if (*n == 0) return 0;
+    (*n)--;
+    *salida = *(pila + *n);
     return 1;
 }
 
-/* ----------------------------------------------------------------------------
- * Funcion: dequeue (COLA - FIFO)
- * Para que sirve: Retira y libera el nodo del frente de la cola.
- * Por que actualiza (*fin = NULL) cuando (*frente) queda vacio:
- *   Si retiramos el ultimo elemento, 'cola_fin' en main() quedaria apuntando a
- *   memoria ya liberada (puntero colgante / dangling pointer). Poner *fin = NULL
- *   evita ese error.
- * ---------------------------------------------------------------------------- */
-static int dequeue(Nodo **frente, Nodo **fin, int *salida) {
-    Nodo *tmp;
-    if (!*frente) return 0;
-    tmp = *frente;
-    *salida = tmp->dato;
-    *frente = tmp->sig;
-    if (!*frente) *fin = NULL;
-    free(tmp);
+/* COLA (FIFO): inserta 'val' al final de la cola redimensionando si hace falta. */
+static int enqueue(int **cola, int *n, int *cap, int val) {
+    if (!crecer_bloque(cola, cap, *n + 1)) return 0;
+    *(*cola + *n) = val;
+    (*n)++;
     return 1;
 }
 
-/* Recorre e imprime los nodos enlazados sin modificar la estructura (const Nodo *). */
-static void mostrar_nodos(const Nodo *p, const char *titulo) {
+/* COLA (FIFO): retira el primer elemento (*cola) en *salida y corre los demas. */
+static int dequeue(int *cola, int *n, int *salida) {
+    if (*n == 0) return 0;
+    *salida = *cola;
+    (*n)--;
+    if (*n > 0) memmove(cola, cola + 1, (size_t)(*n) * sizeof(int));
+    return 1;
+}
+
+/* Muestra la pila (del tope a la base) o la cola (del frente al final). */
+static void mostrar_secuencia(const int *buf, int n, int es_pila, const char *titulo) {
+    int i;
     printf("%s: ", titulo);
-    if (!p) printf("(vacia)");
-    for (; p; p = p->sig) printf("[%d]%s", p->dato, p->sig ? " -> " : "");
+    if (n == 0) { printf("(vacia)\n"); return; }
+    if (es_pila) {
+        for (i = n - 1; i >= 0; i--) printf("[%d]%s", *(buf + i), (i > 0) ? " -> " : "");
+    } else {
+        for (i = 0; i < n; i++) printf("[%d]%s", *(buf + i), (i + 1 < n) ? " -> " : "");
+    }
     printf("\n");
 }
 
-/* Libera cada nodo uno por uno y deja el puntero del llamador en NULL (seguro). */
-static void liberar_nodos(Nodo **cabeza) {
-    while (*cabeza) {
-        Nodo *t = *cabeza;
-        *cabeza = t->sig;
-        free(t);
-    }
-}
-
 int main(void) {
-    Nodo *pila = NULL, *cola_ini = NULL, *cola_fin = NULL;
+    int *pila = NULL, *cola = NULL;
+    int n_pila = 0, cap_pila = 0;
+    int n_cola = 0, cap_cola = 0;
     int op, val = 0;
 
     Iniciar();
 
     for (;;) {
-        printf("\n=== PUNTEROS 09: PILA (LIFO) Y COLA (FIFO) DINAMICAS ===\n");
-        mostrar_nodos(pila,     "  PILA");
-        mostrar_nodos(cola_ini, "  COLA");
+        printf("\n=== PUNTEROS 09: PILA (LIFO) Y COLA (FIFO) DINAMICAS (SIN STRUCT) ===\n");
+        mostrar_secuencia(pila, n_pila, 1, "  PILA (tope->base)");
+        mostrar_secuencia(cola, n_cola, 0, "  COLA (frente->fin)");
         printf("1. Push (apilar)     2. Pop (desapilar)\n");
         printf("3. Enqueue (encolar) 4. Dequeue (desencolar)\n0. Salir\nOpcion: ");
         op = leer_opcion_num('0', '4');
@@ -118,22 +101,21 @@ int main(void) {
 
         if (op == 1) {
             leer_entero_ptr("  Valor a apilar [-999999 a 999999]: ", &val, -999999, 999999, 6);
-            if (!push(&pila, val)) printf("  [Error] Sin memoria.\n");
+            if (!push(&pila, &n_pila, &cap_pila, val)) printf("  [Error] Sin memoria.\n");
         } else if (op == 2) {
-            if (pop(&pila, &val)) printf("  -> Desapilado: %d\n", val);
+            if (pop(pila, &n_pila, &val)) printf("  -> Desapilado: %d\n", val);
             else printf("  Pila vacia.\n");
         } else if (op == 3) {
             leer_entero_ptr("  Valor a encolar [-999999 a 999999]: ", &val, -999999, 999999, 6);
-            if (!enqueue(&cola_ini, &cola_fin, val)) printf("  [Error] Sin memoria.\n");
+            if (!enqueue(&cola, &n_cola, &cap_cola, val)) printf("  [Error] Sin memoria.\n");
         } else if (op == 4) {
-            if (dequeue(&cola_ini, &cola_fin, &val)) printf("  -> Desencolado: %d\n", val);
+            if (dequeue(cola, &n_cola, &val)) printf("  -> Desencolado: %d\n", val);
             else printf("  Cola vacia.\n");
         }
     }
 
-    liberar_nodos(&pila);
-    liberar_nodos(&cola_ini);
-    cola_fin = NULL;
+    free(pila);
+    free(cola);
     Finalizar();
     return 0;
 }

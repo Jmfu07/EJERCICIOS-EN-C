@@ -6,6 +6,7 @@
  */
 #include <stdio.h>
 #include <stdlib.h>
+#include <ctype.h>
 #include <conio.h>
 
 static int leer_entero(const char *prompt, int permite_neg, int min, int max)
@@ -26,7 +27,7 @@ static int leer_entero(const char *prompt, int permite_neg, int min, int max)
                 }
                 continue;
             }
-            if (c >= '0' && c <= '9' && cuenta < 6) {
+            if (isdigit((unsigned char)c) && cuenta < 6) {
                 cuenta++; *(buf + len) = (char)c; len++; putchar(c);
             } else if (permite_neg && c == '-' && len == 0) {
                 *(buf + len) = '-'; len++; putchar('-');
