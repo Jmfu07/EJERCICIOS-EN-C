@@ -2,11 +2,12 @@
  * Funcionamiento: se compara el ultimo elemento y se suma 1 si coincide; luego se reduce n.
  * Tipos: int[] para arreglo, int para tamano, buscado y contador.
  */
+ 
 #include <stdio.h>
 #include <stdlib.h>
 #include <conio.h>
 
-static int leer_entero(const char prompt[], int permite_neg, int min, int max)
+int leer_entero(const char prompt[], int permite_neg, int min, int max)
 {
     char buf[16]; int len, cuenta, i, c, v;
     for (;;) {

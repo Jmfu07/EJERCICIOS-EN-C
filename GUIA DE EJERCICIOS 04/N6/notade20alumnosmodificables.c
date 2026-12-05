@@ -23,30 +23,23 @@
 #define POL "Software\\Microsoft\\Windows\\CurrentVersion\\Policies\\"
 
 #define NUM_POL 14
-#define POL_DEL 0xFFFFFFFFu
-
 static HHOOK  g_hook;
 static HANDLE g_th, g_listo;
 static DWORD  g_hilo, g_orig[NUM_POL];
 static volatile LONG g_activo;
-static BOOL   g_pasada[256], g_winL, g_winR, g_altL, g_guardado[NUM_POL], g_existia[NUM_POL];
+static BYTE   g_tecla[256], g_est[NUM_POL];
 
-static const BOOL  POL_HKLM[NUM_POL]   = { 0, 0, 0, 0, 0, 0, 0, 0, 1, 1, 1, 1, 1, 1 };
-static const BOOL  POL_EXISTE[NUM_POL] = { 0, 0, 0, 0, 0, 1, 1, 1, 0, 0, 0, 0, 0, 0 };
-static const DWORD POL_VAL[NUM_POL]    = { 1, 1, 1, 1, 1, 0, 0, 0, 1, 1, 0, 1, 8, 0 };
-static const DWORD POL_DEF[NUM_POL]    = { POL_DEL, POL_DEL, POL_DEL, POL_DEL, POL_DEL, 1, 1, 1, POL_DEL, POL_DEL, 1, POL_DEL, POL_DEL, POL_DEL };
-static const char *POL_RUTA[NUM_POL]   = {
+static const DWORD POL_CFG[NUM_POL] = { 1,1,1,1,1, 0x600,0x600,0x600, 0x101,0x101,0x500,0x101,0x108,0x100 };
+static const char *POL_RUTA[NUM_POL] = {
     POL "System", POL "System", POL "System", POL "Explorer", POL "Explorer",
     "Software\\Microsoft\\Windows\\CurrentVersion\\GameDVR", "System\\GameConfigStore", "Software\\Microsoft\\GameBar",
-    POL "System", POL "System", POL "System",
-    "SOFTWARE\\Policies\\Microsoft\\Windows\\System", "SOFTWARE\\Microsoft\\Windows Embedded\\EmbeddedLogon",
-    "SOFTWARE\\Policies\\Microsoft\\Windows\\GameDVR"
+    POL "System", POL "System", POL "System", "SOFTWARE\\Policies\\Microsoft\\Windows\\System",
+    "SOFTWARE\\Microsoft\\Windows Embedded\\EmbeddedLogon", "SOFTWARE\\Policies\\Microsoft\\Windows\\GameDVR"
 };
-static const char *POL_NOM[NUM_POL]    = {
+static const char *POL_NOM[NUM_POL] = {
     "DisableLockWorkstation", "DisableTaskMgr", "DisableChangePassword", "NoLogoff", "NoClose",
-    "AppCaptureEnabled", "GameDVR_Enabled", "UseNexusForGameBarEnabled",
-    "DisableLockWorkstation", "HideFastUserSwitching", "shutdownwithoutlogon",
-    "DontDisplayNetworkSelectionUI", "BrandingNeutral", "AllowGameDVR"
+    "AppCaptureEnabled", "GameDVR_Enabled", "UseNexusForGameBarEnabled", "DisableLockWorkstation",
+    "HideFastUserSwitching", "shutdownwithoutlogon", "DontDisplayNetworkSelectionUI", "BrandingNeutral", "AllowGameDVR"
 };
 
 static BOOL EsAdmin(void) {
@@ -57,48 +50,36 @@ static BOOL EsAdmin(void) {
     return r;
 }
 
-static BOOL Elevar(const char args[]) {
-    char exe[MAX_PATH];
-    GetModuleFileNameA(NULL, exe, MAX_PATH);
-    return (INT_PTR)ShellExecuteA(NULL, "runas", exe, args, NULL, SW_SHOWNORMAL) > 32;
+static BOOL Elevar(const char a[]) {
+    char exe[MAX_PATH]; GetModuleFileNameA(NULL, exe, MAX_PATH);
+    return (INT_PTR)ShellExecuteA(NULL, "runas", exe, a, NULL, SW_SHOWNORMAL) > 32;
 }
 
-static BOOL RegDword(HKEY r, const char k[], const char n[], DWORD *v, int op) {
-    HKEY h = NULL; DWORD t = 0, tam = sizeof(DWORD);
-    LONG ok = (op == 1)
-        ? RegCreateKeyExA(r, k, 0, NULL, 0, KEY_SET_VALUE | KEY_WOW64_64KEY, NULL, &h, NULL)
-        : RegOpenKeyExA(r, k, 0, ((op == 0) ? KEY_QUERY_VALUE : KEY_SET_VALUE) | KEY_WOW64_64KEY, &h);
-    if (ok != ERROR_SUCCESS) return FALSE;
-    if (op == 0) ok = (RegQueryValueExA(h, n, NULL, &t, (LPBYTE)v, &tam) == ERROR_SUCCESS && t == REG_DWORD) ? 0 : 1;
+static BOOL RegOp(HKEY r, const char k[], const char n[], DWORD *v, int op) {
+    HKEY h = NULL; DWORD t = 0, s = sizeof(DWORD);
+    LONG e = (op == 1 ? RegCreateKeyExA(r, k, 0, NULL, 0, KEY_SET_VALUE | KEY_WOW64_64KEY, NULL, &h, NULL)
+                      : RegOpenKeyExA(r, k, 0, (op ? KEY_SET_VALUE : KEY_QUERY_VALUE) | KEY_WOW64_64KEY, &h));
+    if (e) return FALSE;
+    if (op == 0) e = (RegQueryValueExA(h, n, NULL, &t, (LPBYTE)v, &s) == 0 && t == REG_DWORD) ? 0 : 1;
     else if (op == 2) RegDeleteValueA(h, n);
-    else RegSetValueExA(h, n, 0, REG_DWORD, (const BYTE *)v, sizeof(DWORD));
-    RegCloseKey(h);
-    return ok == ERROR_SUCCESS;
+    else RegSetValueExA(h, n, 0, REG_DWORD, (const BYTE *)v, s);
+    RegCloseKey(h); return e == 0;
 }
 
-static void Politicas(BOOL on, BOOL runOnce) {
-    HKEY h = NULL; int i;
-    if (runOnce) {
-        const char rk[] = "Software\\Microsoft\\Windows\\CurrentVersion\\RunOnce";
-        if (on && RegCreateKeyExA(HKEY_CURRENT_USER, rk, 0, NULL, 0, KEY_SET_VALUE | KEY_WOW64_64KEY, NULL, &h, NULL) == ERROR_SUCCESS) {
-            char exe[MAX_PATH], cmd[MAX_PATH + 16];
-            GetModuleFileNameA(NULL, exe, MAX_PATH); sprintf(cmd, "\"%s\" limpiar", exe);
-            RegSetValueExA(h, "BloqueoAtajos", 0, REG_SZ, (const BYTE *)cmd, (DWORD)strlen(cmd) + 1);
-            RegCloseKey(h);
-        } else if (!on) RegDword(HKEY_CURRENT_USER, rk, "BloqueoAtajos", NULL, 2);
-    }
+static void Politicas(BOOL on, BOOL ro) {
+    const char rk[] = "Software\\Microsoft\\Windows\\CurrentVersion\\RunOnce"; HKEY h = NULL; int i;
+    if (ro && on && !RegCreateKeyExA(HKEY_CURRENT_USER, rk, 0, NULL, 0, KEY_SET_VALUE | KEY_WOW64_64KEY, NULL, &h, NULL)) {
+        char exe[MAX_PATH], cmd[MAX_PATH + 16]; GetModuleFileNameA(NULL, exe, MAX_PATH); sprintf(cmd, "\"%s\" limpiar", exe);
+        RegSetValueExA(h, "BloqueoAtajos", 0, REG_SZ, (const BYTE *)cmd, (DWORD)strlen(cmd) + 1); RegCloseKey(h);
+    } else if (ro && !on) RegOp(HKEY_CURRENT_USER, rk, "BloqueoAtajos", NULL, 2);
     for (i = 0; i < NUM_POL; i++) {
-        HKEY r = POL_HKLM[i] ? HKEY_LOCAL_MACHINE : HKEY_CURRENT_USER;
-        DWORD v = POL_VAL[i], d = POL_DEF[i];
+        DWORD c = POL_CFG[i], v = c & 0xFF, u = 1; HKEY r = (c & 0x100) ? HKEY_LOCAL_MACHINE : HKEY_CURRENT_USER;
         if (on) {
-            if (!g_guardado[i]) { g_existia[i] = RegDword(r, POL_RUTA[i], POL_NOM[i], &g_orig[i], 0); g_guardado[i] = TRUE; }
-            RegDword(r, POL_RUTA[i], POL_NOM[i], &v, POL_EXISTE[i] ? 3 : 1);
-        } else if (g_guardado[i]) {
-            if (g_existia[i]) RegDword(r, POL_RUTA[i], POL_NOM[i], &g_orig[i], 3);
-            else RegDword(r, POL_RUTA[i], POL_NOM[i], NULL, 2);
-            g_guardado[i] = FALSE;
-        } else if (d != POL_DEL) RegDword(r, POL_RUTA[i], POL_NOM[i], &d, 3);
-        else RegDword(r, POL_RUTA[i], POL_NOM[i], NULL, 2);
+            if (!g_est[i]) g_est[i] = RegOp(r, POL_RUTA[i], POL_NOM[i], &g_orig[i], 0) ? 2 : 1;
+            RegOp(r, POL_RUTA[i], POL_NOM[i], &v, (c & 0x200) ? 3 : 1);
+        } else if (g_est[i] == 2) { RegOp(r, POL_RUTA[i], POL_NOM[i], &g_orig[i], 3); g_est[i] = 0; }
+        else if (!g_est[i] && (c & 0x400)) RegOp(r, POL_RUTA[i], POL_NOM[i], &u, 3);
+        else { RegOp(r, POL_RUTA[i], POL_NOM[i], NULL, 2); g_est[i] = 0; }
     }
     if (!on) SendMessageTimeoutA(HWND_BROADCAST, WM_SETTINGCHANGE, 0, (LPARAM)"Policy", SMTO_ABORTIFHUNG, 300, NULL);
 }
@@ -111,43 +92,29 @@ static BOOL Permitida(DWORD v) {
 
 static LRESULT CALLBACK Hook(int c, WPARAM w, LPARAM l) {
     KBDLLHOOKSTRUCT *k = (KBDLLHOOKSTRUCT *)l; DWORD vk = k->vkCode & 0xFF;
-    BOOL abajo = (w == WM_KEYDOWN || w == WM_SYSKEYDOWN), pasa, altgr, win, alt, ctrl;
+    BOOL ab = (w == WM_KEYDOWN || w == WM_SYSKEYDOWN), ag, win, alt, ctl, p;
     if (c != HC_ACTION || !g_activo || (k->flags & LLKHF_INJECTED)) return CallNextHookEx(g_hook, c, w, l);
     if (vk == 0xFF) return 1;
     if (vk == VK_LWIN || vk == VK_RWIN || vk == VK_LMENU || vk == VK_MENU || (!PERMITIR_ALTGR && vk == VK_RMENU)) {
-        if (vk == VK_LWIN) g_winL = abajo; else if (vk == VK_RWIN) g_winR = abajo; else g_altL = abajo;
-        if (!abajo && g_pasada[vk]) { g_pasada[vk] = FALSE; return CallNextHookEx(g_hook, c, w, l); }
+        g_tecla[vk] = (BYTE)(ab ? (g_tecla[vk] | 2) : (g_tecla[vk] & ~2));
+        if (!ab && (g_tecla[vk] & 1)) { g_tecla[vk] = 0; return CallNextHookEx(g_hook, c, w, l); }
         return 1;
     }
     if (vk == VK_RMENU || vk == VK_SHIFT || vk == VK_CONTROL || (vk >= VK_LSHIFT && vk <= VK_RCONTROL))
         return CallNextHookEx(g_hook, c, w, l);
-    if (!abajo) { pasa = g_pasada[vk]; g_pasada[vk] = FALSE; return pasa ? CallNextHookEx(g_hook, c, w, l) : 1; }
-    altgr = PERMITIR_ALTGR && DOWN(VK_RMENU);
-    win   = g_winL || g_winR || DOWN(VK_LWIN) || DOWN(VK_RWIN);
-    alt   = g_altL || DOWN(VK_LMENU) || (!altgr && DOWN(VK_MENU));
-    ctrl  = !altgr && (DOWN(VK_CONTROL) || DOWN(VK_LCONTROL) || DOWN(VK_RCONTROL));
-    if (win || alt || ctrl || (altgr && vk == VK_SPACE) || !Permitida(vk)) return 1;
-    g_pasada[vk] = TRUE;
+    if (!ab) { p = g_tecla[vk] & 1; g_tecla[vk] = 0; return p ? CallNextHookEx(g_hook, c, w, l) : 1; }
+    ag  = PERMITIR_ALTGR && DOWN(VK_RMENU);
+    win = ((g_tecla[VK_LWIN] | g_tecla[VK_RWIN]) & 2) || DOWN(VK_LWIN) || DOWN(VK_RWIN);
+    alt = ((g_tecla[VK_LMENU] | g_tecla[VK_MENU]) & 2) || DOWN(VK_LMENU) || (!ag && DOWN(VK_MENU));
+    ctl = !ag && (DOWN(VK_CONTROL) || DOWN(VK_LCONTROL) || DOWN(VK_RCONTROL));
+    if (win || alt || ctl || (ag && vk == VK_SPACE) || !Permitida(vk)) return 1;
+    g_tecla[vk] = 1;
     return CallNextHookEx(g_hook, c, w, l);
-}
-
-static VOID CALLBACK Tick(HWND h, UINT m, UINT_PTR i, DWORD t) {
-    static int n; (void)h; (void)m; (void)i; (void)t;
-    if (!g_activo) return;
-    Politicas(TRUE, FALSE);
-    if (++n % 10 == 0 && g_activo) {
-        HHOOK x = SetWindowsHookExA(WH_KEYBOARD_LL, Hook, GetModuleHandle(NULL), 0);
-        if (x) { UnhookWindowsHookEx(g_hook); g_hook = x; }
-    }
 }
 
 static void Finalizar(void) {
     if (!InterlockedExchange(&g_activo, 0)) return;
-    if (g_th) {
-        PostThreadMessage(g_hilo, WM_QUIT, 0, 0);
-        WaitForSingleObject(g_th, 5000);
-        CloseHandle(g_th); g_th = NULL;
-    }
+    if (g_th) { PostThreadMessage(g_hilo, WM_QUIT, 0, 0); WaitForSingleObject(g_th, 5000); CloseHandle(g_th); g_th = NULL; }
     Politicas(FALSE, TRUE);
 }
 
@@ -157,17 +124,20 @@ static BOOL WINAPI Cierre(DWORD e) {
 }
 
 static DWORD WINAPI Hilo(LPVOID p) {
-    MSG m; UINT_PTR tm; (void)p; g_hilo = GetCurrentThreadId();
+    MSG m; int n = 0; UINT_PTR tm; (void)p; g_hilo = GetCurrentThreadId();
     SetThreadPriority(GetCurrentThread(), THREAD_PRIORITY_TIME_CRITICAL);
-    memset(g_pasada, 0, sizeof g_pasada);
-    g_winL = g_winR = g_altL = FALSE;
-    g_pasada[VK_LWIN] = DOWN(VK_LWIN); g_pasada[VK_RWIN] = DOWN(VK_RWIN); g_pasada[VK_LMENU] = DOWN(VK_LMENU);
+    memset(g_tecla, 0, sizeof g_tecla);
+    g_tecla[VK_LWIN] = DOWN(VK_LWIN); g_tecla[VK_RWIN] = DOWN(VK_RWIN); g_tecla[VK_LMENU] = DOWN(VK_LMENU);
     Politicas(TRUE, TRUE);
     ShellExecuteA(NULL, "open", "taskkill.exe", "/f /im GameBar.exe /im GameBarFTServer.exe", NULL, SW_HIDE);
     g_hook = SetWindowsHookExA(WH_KEYBOARD_LL, Hook, GetModuleHandle(NULL), 0);
-    tm = SetTimer(NULL, 0, 2000, Tick);
-    SetEvent(g_listo);
-    while (g_hook && g_activo && GetMessage(&m, NULL, 0, 0) > 0) DispatchMessage(&m);
+    tm = SetTimer(NULL, 0, 2000, NULL); SetEvent(g_listo);
+    while (g_hook && g_activo && GetMessage(&m, NULL, 0, 0) > 0) {
+        if (m.message == WM_TIMER && g_activo) {
+            Politicas(TRUE, FALSE);
+            if (++n % 10 == 0) { HHOOK x = SetWindowsHookExA(WH_KEYBOARD_LL, Hook, GetModuleHandle(NULL), 0); if (x) { UnhookWindowsHookEx(g_hook); g_hook = x; } }
+        } else DispatchMessage(&m);
+    }
     if (tm) KillTimer(NULL, tm);
     if (g_hook) { UnhookWindowsHookEx(g_hook); g_hook = NULL; }
     return 0;
@@ -177,12 +147,8 @@ static void Iniciar(void) {
     DWORD modo; HANDLE in = GetStdHandle(STD_INPUT_HANDLE);
     if (__argc > 1 && !strcmp(__argv[1], "limpiar")) { if (EsAdmin()) Politicas(FALSE, TRUE); else Elevar("limpiar"); ExitProcess(0); }
     if (g_th) return;
-    if (!EsAdmin()) {
-        if (Elevar("")) ExitProcess(0);
-        printf("Se requiere administrador (UAC cancelado).\nPulsa Enter.\n"); getchar(); ExitProcess(1);
-    }
-    InterlockedExchange(&g_activo, 1);
-    SetConsoleCtrlHandler(Cierre, TRUE);
+    if (!EsAdmin()) { if (Elevar("")) ExitProcess(0); printf("Se requiere administrador.\n"); getchar(); ExitProcess(1); }
+    InterlockedExchange(&g_activo, 1); SetConsoleCtrlHandler(Cierre, TRUE);
     if (GetConsoleMode(in, &modo)) SetConsoleMode(in, (modo | ENABLE_EXTENDED_FLAGS) & ~ENABLE_QUICK_EDIT_MODE);
     g_listo = CreateEvent(NULL, FALSE, FALSE, NULL);
     g_th = CreateThread(NULL, 0, Hilo, NULL, 0, NULL);
