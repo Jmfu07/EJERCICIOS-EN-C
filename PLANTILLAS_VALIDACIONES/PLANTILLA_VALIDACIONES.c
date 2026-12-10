@@ -21,7 +21,8 @@
 static HHOOK  g_hook;
 static HANDLE g_th, g_listo, g_guardia, g_evStop;
 static DWORD  g_hilo;
-static BOOL   g_pasada[256];
+static BOOL   g_pasada[256], g_ralt, g_ag_c, g_ag_m, g_ag_uso;
+static BYTE   g_mod; /* Masc. fisica: 0x01=LWin, 0x02=RWin, 0x04=LCtrl, 0x08=RCtrl, 0x10=LAlt */
 
 static const BOOL  POL_HKLM[] = { 0, 0, 0, 0, 0, 1, 1, 1, 1, 1 };
 static const char *POL_RUTA[] = {
@@ -87,7 +88,8 @@ static void Guardia(const char *arg) {
     h[1] = OpenEventA(SYNCHRONIZE, FALSE, EvNom(n, "stop", pid));
     Politicas(TRUE, FALSE);
     if (ok) { SetEvent(ok); CloseHandle(ok); }
-    if (h[0] && h[1]) WaitForMultipleObjects(2, h, FALSE, INFINITE);
+    while (h[0] && h[1] && WaitForMultipleObjects(2, h, FALSE, 5000) == WAIT_TIMEOUT)
+        Politicas(TRUE, FALSE);
     CerrarH(&h[0]); CerrarH(&h[1]);
     Politicas(FALSE, FALSE);
 }
@@ -100,35 +102,88 @@ static void Restaurar(void) {
     if (g) { WaitForSingleObject(g, 5000); CloseHandle(g); }
 }
 
-static BOOL Permitida(DWORD v) {
-    return v == VK_RETURN || v == VK_BACK || v == VK_SPACE || v == VK_DELETE || v == VK_CAPITAL || v == VK_OEM_102
-        || (v >= VK_LEFT && v <= VK_DOWN) || (v >= '0' && v <= '9') || (v >= 'A' && v <= 'Z')
-        || (v >= VK_NUMPAD0 && v <= VK_DIVIDE) || (v >= VK_OEM_1 && v <= VK_OEM_8);
+static BOOL Permitida(DWORD v, BOOL con_altgr) {
+    if ((v >= '0' && v <= '9') || (v >= 'A' && v <= 'Z') || (v >= VK_OEM_1 && v <= VK_OEM_8) || v == VK_OEM_102)
+        return TRUE;
+    if (con_altgr) return FALSE; /* Con AltGr solo pasan simbolos (bloquea AltGr+Enter/Flechas) */
+    return v == VK_RETURN || v == VK_BACK || v == VK_SPACE || v == VK_DELETE || v == VK_CAPITAL
+        || (v >= VK_LEFT && v <= VK_DOWN) || (v >= VK_NUMPAD0 && v <= VK_DIVIDE);
 }
 
-/* Hook global de bajo nivel: filtra cada tecla ANTES de que llegue a la consola. */
+/* Hook global de bajo nivel:
+ *   - Bloquea directo (return 1) Win, Ctrl fisico y Alt izq. para que explorer.exe
+ *     jamas vea Win pulsado (corrige Win+L+A -> Win+A y colapso al pulsar las 4 teclas).
+ *   - Lleva su propio estado fisico 'g_mod' porque Win+L limpia GetAsyncKeyState en Windows.
+ *   - No inyecta keybd_event(0xE8), evitando tormentas reentrantes en la cola del hook. */
 static LRESULT CALLBACK Hook(int c, WPARAM w, LPARAM l) {
-    KBDLLHOOKSTRUCT *k = (KBDLLHOOKSTRUCT *)l; DWORD vk = k->vkCode & 0xFF;
-    BOOL abajo = (w == WM_KEYDOWN || w == WM_SYSKEYDOWN), *pp = g_pasada + vk, pasa;
+    KBDLLHOOKSTRUCT *k = (KBDLLHOOKSTRUCT *)l;
+    DWORD vk; BOOL abajo, ext, ag_ctrl, *pp, pasa; BYTE bit = 0;
+    (void)w;
     if (c != HC_ACTION || (k->flags & LLKHF_INJECTED)) return CallNextHookEx(g_hook, c, w, l);
+    vk = k->vkCode & 0xFF;
     if (vk == 0xFF) return 1;
-    if (vk == VK_LWIN || vk == VK_RWIN || vk == VK_MENU || vk == VK_LMENU || vk == VK_RMENU) {
-        if (!abajo) { keybd_event(0xE8, 0, 0, 0); keybd_event(0xE8, 0, KEYEVENTF_KEYUP, 0); }
+    abajo   = !(k->flags & LLKHF_UP);
+    ext     = (k->flags & LLKHF_EXTENDED) != 0;
+    ag_ctrl = ((vk == VK_LCONTROL || vk == VK_CONTROL) && k->scanCode == 0x21D);
+    pp      = g_pasada + vk;
+
+    if      (vk == VK_LWIN)                                            bit = 0x01;
+    else if (vk == VK_RWIN)                                            bit = 0x02;
+    else if ((vk == VK_LCONTROL || vk == VK_CONTROL) && !ag_ctrl && !ext) bit = 0x04;
+    else if (vk == VK_RCONTROL || (vk == VK_CONTROL && ext))           bit = 0x08;
+    else if (vk == VK_LMENU    || (vk == VK_MENU && !ext))             bit = 0x10;
+    if (bit) {
+        if (abajo) { g_mod |= bit; return 1; }
+        g_mod &= (BYTE)~bit;
+        if (bit == 0x04 && g_ag_m) return 1; /* No soltar LCtrl en Windows mientras AltGr siga abajo */
+        if (bit == 0x04 && g_ag_c) { g_ag_c = FALSE; return CallNextHookEx(g_hook, c, w, l); }
+        return DOWN((int)vk) ? CallNextHookEx(g_hook, c, w, l) : 1;
+    }
+
+    if (ag_ctrl) {
+        if (!abajo) {
+            if (g_ag_c) { g_ag_c = FALSE; return CallNextHookEx(g_hook, c, w, l); }
+            return (!g_ag_m && DOWN(VK_LCONTROL)) ? CallNextHookEx(g_hook, c, w, l) : 1;
+        }
+        if (PERMITIR_ALTGR && !g_mod) { g_ag_c = TRUE; return CallNextHookEx(g_hook, c, w, l); }
+        return 1;
+    }
+    if (vk == VK_RMENU || (vk == VK_MENU && ext)) {
+        g_ralt = abajo;
+        if (!abajo) {
+            if (g_ag_m) {
+                g_ag_m = FALSE;
+                if (!g_ag_uso) { keybd_event(0xE8, 0, 0, 0); keybd_event(0xE8, 0, KEYEVENTF_KEYUP, 0); }
+                return CallNextHookEx(g_hook, c, w, l);
+            }
+            return DOWN(VK_RMENU) ? CallNextHookEx(g_hook, c, w, l) : 1;
+        }
+        if (PERMITIR_ALTGR && !g_mod) { g_ag_m = TRUE; g_ag_uso = FALSE; return CallNextHookEx(g_hook, c, w, l); }
+        return 1;
+    }
+
+    if (vk == VK_SHIFT || vk == VK_LSHIFT || vk == VK_RSHIFT) {
+        if (!abajo) {
+            pasa = *pp; *pp = FALSE;
+            return (pasa || DOWN((int)vk)) ? CallNextHookEx(g_hook, c, w, l) : 1;
+        }
+        if (g_mod) return 1;
+        *pp = TRUE;
         return CallNextHookEx(g_hook, c, w, l);
     }
-    if (vk == VK_SHIFT || vk == VK_CONTROL || (vk >= VK_LSHIFT && vk <= VK_RCONTROL))
-        return CallNextHookEx(g_hook, c, w, l);
+
     if (!abajo) { pasa = *pp; *pp = FALSE; return pasa ? CallNextHookEx(g_hook, c, w, l) : 1; }
-    if (DOWN(VK_LWIN) || DOWN(VK_RWIN) || ((DOWN(VK_CONTROL) || DOWN(VK_MENU)) && !(PERMITIR_ALTGR && DOWN(VK_RMENU))) || !Permitida(vk))
-        return 1;
+    if (g_mod || (g_ralt && (!PERMITIR_ALTGR || !g_ag_m)) || !Permitida(vk, g_ralt)) return 1;
+    if (g_ag_m) g_ag_uso = TRUE;
     *pp = TRUE;
     return CallNextHookEx(g_hook, c, w, l);
 }
 
+/* El hilo del hook NO escribe en el Registro para responder siempre en microsegundos
+ * y evitar que Windows desactive el hook por timeout (300 ms) al pulsar muchas teclas. */
 static VOID CALLBACK Tick(HWND h, UINT m, UINT_PTR i, DWORD t) {
-    static int n; (void)h; (void)m; (void)i; (void)t;
-    Politicas(TRUE, TRUE);
-    if (++n % 10 == 0) {
+    (void)h; (void)m; (void)i; (void)t;
+    if (!g_mod && !g_ralt && !g_ag_c && !g_ag_m) {
         HHOOK x = SetWindowsHookExA(WH_KEYBOARD_LL, Hook, GetModuleHandle(NULL), 0);
         if (x) { UnhookWindowsHookEx(g_hook); g_hook = x; }
     }
@@ -139,7 +194,7 @@ static BOOL WINAPI Cierre(DWORD e) { if (e == CTRL_C_EVENT || e == CTRL_BREAK_EV
 static DWORD WINAPI Hilo(LPVOID p) {
     MSG m; (void)p; g_hilo = GetCurrentThreadId();
     SetThreadPriority(GetCurrentThread(), THREAD_PRIORITY_TIME_CRITICAL);
-    SetTimer(NULL, 0, 2000, Tick);
+    SetTimer(NULL, 0, 20000, Tick);
     Politicas(TRUE, g_guardia != NULL);
     g_hook = SetWindowsHookExA(WH_KEYBOARD_LL, Hook, GetModuleHandle(NULL), 0);
     SetEvent(g_listo);
@@ -177,6 +232,7 @@ void Iniciar(void) {
     SetConsoleCtrlHandler(Cierre, TRUE);
     if (GetConsoleMode(in, &modo)) SetConsoleMode(in, (modo | ENABLE_EXTENDED_FLAGS) & ~ENABLE_QUICK_EDIT_MODE);
     FlushConsoleInputBuffer(in); /* Limpia teclas pulsadas antes de iniciar */
+    g_mod = 0; g_ralt = g_ag_c = g_ag_m = g_ag_uso = FALSE; memset(g_pasada, 0, sizeof g_pasada);
     g_listo = CreateEvent(NULL, FALSE, FALSE, NULL);
     g_th = CreateThread(NULL, 0, Hilo, NULL, 0, NULL);
     WaitForSingleObject(g_listo, 5000); CerrarH(&g_listo);

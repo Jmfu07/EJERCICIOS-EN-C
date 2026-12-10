@@ -19,76 +19,86 @@ static HHOOK g_hook;
 static HANDLE g_th, g_listo;
 static DWORD g_hilo;
 static volatile LONG g_activo;
-static BOOL pasada[256], g_winL, g_winR, g_altL;   /* pasada[tecla]: su pulsacion llego a Windows, asi que su soltado tambien debe llegar */
+static BOOL pasada[256], g_ralt, g_ag_c, g_ag_m, g_ag_uso;
+static BYTE g_mod; /* 0x01=LWin, 0x02=RWin, 0x04=LCtrl, 0x08=RCtrl, 0x10=LAlt */
 
-/* Lista blanca: texto, numeros, flechas, Espacio, Supr, Mayus y teclado numerico.
-   Lo demas (F1-F24, Esc, Tab, Inicio/Fin, menu contextual, multimedia) se traga. */
-static BOOL Permitida(DWORD v)
+static BOOL Permitida(DWORD v, BOOL con_altgr)
 {
-    if (v == VK_SPACE || v == VK_DELETE || v == VK_CAPITAL) return TRUE;
-    if (v >= VK_LEFT && v <= VK_DOWN) return TRUE;
-    if (v >= '0' && v <= '9') return TRUE;
-    if (v >= 'A' && v <= 'Z') return TRUE;
-    if (v >= VK_NUMPAD0 && v <= VK_DIVIDE) return TRUE;
-    if (v >= VK_OEM_1 && v <= VK_OEM_8) return TRUE;
-    return v == VK_OEM_102;
+    if ((v >= '0' && v <= '9') || (v >= 'A' && v <= 'Z') || (v >= VK_OEM_1 && v <= VK_OEM_8) || v == VK_OEM_102)
+        return TRUE;
+    if (con_altgr) return FALSE;
+    return v == VK_RETURN || v == VK_BACK || v == VK_SPACE || v == VK_DELETE || v == VK_CAPITAL
+        || (v >= VK_LEFT && v <= VK_DOWN) || (v >= VK_NUMPAD0 && v <= VK_DIVIDE);
 }
 
 static LRESULT CALLBACK Hook(int c, WPARAM w, LPARAM l)
 {
     KBDLLHOOKSTRUCT *k = (KBDLLHOOKSTRUCT *)l;
-    DWORD vk;
-    BOOL abajo, altgr, ctrl, alt, win, bloquea;
+    DWORD vk; BOOL abajo, ext, ag_ctrl, *pp, pasa; BYTE bit = 0;
+    (void)w;
 
     if (c != HC_ACTION || !g_activo || (k->flags & LLKHF_INJECTED))
         return CallNextHookEx(g_hook, c, w, l);
 
     vk = k->vkCode & 0xFF;
-    abajo = (w == WM_KEYDOWN || w == WM_SYSKEYDOWN);
     if (vk == 0xFF) return 1;
+    abajo   = !(k->flags & LLKHF_UP);
+    ext     = (k->flags & LLKHF_EXTENDED) != 0;
+    ag_ctrl = ((vk == VK_LCONTROL || vk == VK_CONTROL) && k->scanCode == 0x21D);
+    pp      = pasada + vk;
 
-    /* Teclas Windows y Alt Izquierdo se absorben sin llegar a Windows para no atascar Win+R / Win+E */
-    if (vk == VK_LWIN || vk == VK_RWIN || vk == VK_LMENU || vk == VK_MENU || (!PERMITIR_ALTGR && vk == VK_RMENU)) {
-        if (vk == VK_LWIN) g_winL = abajo;
-        else if (vk == VK_RWIN) g_winR = abajo;
-        else g_altL = abajo;
-        if (!abajo && pasada[vk]) {
-            pasada[vk] = FALSE;
-            return CallNextHookEx(g_hook, c, w, l);
+    if (abajo && (g_mod & 0x0C) && !(g_mod & ~0x0C) && vk == TECLA_SALIDA)
+        ExitProcess(0); /* Ctrl+F12 salida rapida */
+
+    if      (vk == VK_LWIN)                                            bit = 0x01;
+    else if (vk == VK_RWIN)                                            bit = 0x02;
+    else if ((vk == VK_LCONTROL || vk == VK_CONTROL) && !ag_ctrl && !ext) bit = 0x04;
+    else if (vk == VK_RCONTROL || (vk == VK_CONTROL && ext))           bit = 0x08;
+    else if (vk == VK_LMENU    || (vk == VK_MENU && !ext))             bit = 0x10;
+    if (bit) {
+        if (abajo) { g_mod |= bit; return 1; }
+        g_mod &= (BYTE)~bit;
+        if (bit == 0x04 && g_ag_m) return 1;
+        if (bit == 0x04 && g_ag_c) { g_ag_c = FALSE; return CallNextHookEx(g_hook, c, w, l); }
+        return DOWN((int)vk) ? CallNextHookEx(g_hook, c, w, l) : 1;
+    }
+
+    if (ag_ctrl) {
+        if (!abajo) {
+            if (g_ag_c) { g_ag_c = FALSE; return CallNextHookEx(g_hook, c, w, l); }
+            return (!g_ag_m && DOWN(VK_LCONTROL)) ? CallNextHookEx(g_hook, c, w, l) : 1;
         }
+        if (PERMITIR_ALTGR && !g_mod) { g_ag_c = TRUE; return CallNextHookEx(g_hook, c, w, l); }
         return 1;
     }
-    /* AltGr (si esta permitido), Ctrl y Mayus pasan siempre */
-    if (vk == VK_RMENU || vk == VK_SHIFT || vk == VK_LSHIFT || vk == VK_RSHIFT || vk == VK_CONTROL || vk == VK_LCONTROL || vk == VK_RCONTROL)
+    if (vk == VK_RMENU || (vk == VK_MENU && ext)) {
+        g_ralt = abajo;
+        if (!abajo) {
+            if (g_ag_m) {
+                g_ag_m = FALSE;
+                if (!g_ag_uso) { keybd_event(0xE8, 0, 0, 0); keybd_event(0xE8, 0, KEYEVENTF_KEYUP, 0); }
+                return CallNextHookEx(g_hook, c, w, l);
+            }
+            return DOWN(VK_RMENU) ? CallNextHookEx(g_hook, c, w, l) : 1;
+        }
+        if (PERMITIR_ALTGR && !g_mod) { g_ag_m = TRUE; g_ag_uso = FALSE; return CallNextHookEx(g_hook, c, w, l); }
+        return 1;
+    }
+
+    if (vk == VK_SHIFT || vk == VK_LSHIFT || vk == VK_RSHIFT) {
+        if (!abajo) {
+            pasa = *pp; *pp = FALSE;
+            return (pasa || DOWN((int)vk)) ? CallNextHookEx(g_hook, c, w, l) : 1;
+        }
+        if (g_mod) return 1;
+        *pp = TRUE;
         return CallNextHookEx(g_hook, c, w, l);
-
-    altgr = PERMITIR_ALTGR && DOWN(VK_RMENU);
-    ctrl  = !altgr && (DOWN(VK_CONTROL) || DOWN(VK_LCONTROL) || DOWN(VK_RCONTROL));
-    alt   = g_altL || DOWN(VK_LMENU) || (!altgr && DOWN(VK_MENU));
-    win   = g_winL || g_winR || DOWN(VK_LWIN) || DOWN(VK_RWIN);
-
-    if (abajo && ctrl && vk == TECLA_SALIDA)
-        ExitProcess(0);   /* salida rapida: Windows quita el gancho automaticamente */
-
-    /* Soltado: pasa solo si su pulsacion paso */
-    if (!abajo) {
-        if (pasada[vk]) {
-            pasada[vk] = FALSE;
-            return CallNextHookEx(g_hook, c, w, l);
-        }
-        return 1;
     }
 
-    /* Enter y Borrar pasan siempre, salvo con Ctrl, Alt o Win */
-    if (vk == VK_RETURN || vk == VK_BACK)
-        bloquea = ctrl || alt || win;
-    else
-        bloquea = ctrl || alt || win || (altgr && vk == VK_SPACE) || !Permitida(vk);
-
-    if (bloquea)
-        return 1;
-
-    pasada[vk] = TRUE;
+    if (!abajo) { pasa = *pp; *pp = FALSE; return pasa ? CallNextHookEx(g_hook, c, w, l) : 1; }
+    if (g_mod || (g_ralt && (!PERMITIR_ALTGR || !g_ag_m)) || !Permitida(vk, g_ralt)) return 1;
+    if (g_ag_m) g_ag_uso = TRUE;
+    *pp = TRUE;
     return CallNextHookEx(g_hook, c, w, l);
 }
 
@@ -102,20 +112,19 @@ static DWORD WINAPI Hilo(LPVOID p)
     g_hilo = GetCurrentThreadId();
     SetThreadPriority(GetCurrentThread(), THREAD_PRIORITY_TIME_CRITICAL);
     memset(pasada, 0, sizeof pasada);
-    g_winL = g_winR = g_altL = FALSE;
-    pasada[VK_LWIN] = DOWN(VK_LWIN);
-    pasada[VK_RWIN] = DOWN(VK_RWIN);
-    pasada[VK_LMENU] = DOWN(VK_LMENU);
+    g_mod = 0; g_ralt = g_ag_c = g_ag_m = g_ag_uso = FALSE;
     g_hook = SetWindowsHookExA(WH_KEYBOARD_LL, Hook, GetModuleHandle(NULL), 0);
     tm = SetTimer(NULL, 0, 20000, NULL);
     SetEvent(g_listo);
 
     while (g_hook && g_activo && GetMessage(&m, NULL, 0, 0) > 0) {
         if (m.message == WM_TIMER && g_activo) {
-            HHOOK nuevo = SetWindowsHookExA(WH_KEYBOARD_LL, Hook, GetModuleHandle(NULL), 0);
-            if (nuevo) {
-                UnhookWindowsHookEx(g_hook);
-                g_hook = nuevo;
+            if (!g_mod && !g_ralt && !g_ag_c && !g_ag_m) {
+                HHOOK nuevo = SetWindowsHookExA(WH_KEYBOARD_LL, Hook, GetModuleHandle(NULL), 0);
+                if (nuevo) {
+                    UnhookWindowsHookEx(g_hook);
+                    g_hook = nuevo;
+                }
             }
         } else {
             DispatchMessage(&m);
