@@ -18,11 +18,18 @@
 #define DOWN(vk)       ((GetAsyncKeyState(vk) & 0x8000) != 0)
 #define POL            "Software\\Microsoft\\Windows\\CurrentVersion\\Policies\\"
 
+/* Variables de estado del bloqueo:
+ *   - g_pasada[256]: NO es una cola de teclas escritas (nunca se llena); es una tabla
+ *     de 256 interruptores (1 por cada codigo de tecla virtual VK_* de Windows, 0..255).
+ *     Recuerda si el KEYDOWN de esa tecla paso a Windows para dejar pasar su KEYUP.
+ *   - g_mod: mascara de bits con el estado fisico real de los 5 modificadores bloqueados
+ *     (0x01=LWin, 0x02=RWin, 0x04=LCtrl, 0x08=RCtrl, 0x10=LAlt).
+ *   - g_ralt / g_ag_c / g_ag_m / g_ag_uso: controlan los 2 eventos de AltGr en espanol. */
 static HHOOK  g_hook;
 static HANDLE g_th, g_listo, g_guardia, g_evStop;
 static DWORD  g_hilo;
 static BOOL   g_pasada[256], g_ralt, g_ag_c, g_ag_m, g_ag_uso;
-static BYTE   g_mod; /* Masc. fisica: 0x01=LWin, 0x02=RWin, 0x04=LCtrl, 0x08=RCtrl, 0x10=LAlt */
+static BYTE   g_mod;
 
 static const BOOL  POL_HKLM[] = { 0, 0, 0, 0, 0, 1, 1, 1, 1, 1 };
 static const char *POL_RUTA[] = {
@@ -38,11 +45,13 @@ static const char *POL_NOM[]  = {
 };
 static const DWORD POL_VAL[]  = { 1, 1, 1, 1, 1, 1, 1, 0, 1, 8 };
 
+/* Genera un nombre unico por PID para los eventos Win32 que comunican al proceso guardia. */
 static char *EvNom(char *b, const char *t, DWORD p) { sprintf(b, "Bloq_%s_%lu", t, (unsigned long)p); return b; }
 
 /* Cierra un HANDLE y lo deja en NULL por referencia (HANDLE *) para evitar doble cierre. */
 static void CerrarH(HANDLE *h) { if (*h) { CloseHandle(*h); *h = NULL; } }
 
+/* Consulta el token de seguridad de Windows para saber si ya corre como Administrador. */
 static BOOL EsAdmin(void) {
     HANDLE t = NULL; TOKEN_ELEVATION e; DWORD n = 0;
     BOOL r = OpenProcessToken(GetCurrentProcess(), TOKEN_QUERY, &t)
@@ -51,6 +60,8 @@ static BOOL EsAdmin(void) {
     return r;
 }
 
+/* Relanza este mismo .exe oculto con permisos de Administrador ("runas") y devuelve
+ * el handle del nuevo proceso en *proc (puntero de salida) para poder vigilarlo. */
 static BOOL Elevar(const char *args, HANDLE *proc) {
     char exe[MAX_PATH]; SHELLEXECUTEINFOA s;
     memset(&s, 0, sizeof s); GetModuleFileNameA(NULL, exe, MAX_PATH);
@@ -61,6 +72,7 @@ static BOOL Elevar(const char *args, HANDLE *proc) {
     return TRUE;
 }
 
+/* Activa (on=TRUE) o borra (on=FALSE) un valor en el Registro; usa const void *d para aceptar DWORD o texto. */
 static void RegVal(HKEY r, const char *k, const char *n, DWORD t, const void *d, DWORD s, BOOL on) {
     if (on) RegSetKeyValueA(r, k, n, t, d, s); else RegDeleteKeyValueA(r, k, n);
 }
@@ -81,6 +93,8 @@ static void Politicas(BOOL on, BOOL soloUsr) {
             RegVal(*hk ? HKEY_LOCAL_MACHINE : HKEY_CURRENT_USER, *ru, *nm, REG_DWORD, vl, sizeof(DWORD), on);
 }
 
+/* Proceso auxiliar oculto con permisos de Admin: mantiene activas las politicas cada 5 s
+ * y, apenas el programa principal se cierra (incluso a la fuerza), limpia todo el Registro. */
 static void Guardia(const char *arg) {
     char n[64]; DWORD pid = strtoul(arg, NULL, 10);
     HANDLE h[2], ok = OpenEventA(EVENT_MODIFY_STATE, FALSE, EvNom(n, "ok", pid));
@@ -94,6 +108,8 @@ static void Guardia(const char *arg) {
     Politicas(FALSE, FALSE);
 }
 
+/* Limpia politicas y avisa al proceso Guardia usando intercambio atomico de punteros
+ * (InterlockedExchangePointer) para que sea seguro si dos hilos cierran al mismo tiempo. */
 static void Restaurar(void) {
     HANDLE g = (HANDLE)InterlockedExchangePointer((PVOID volatile *)&g_guardia, NULL);
     HANDLE s = (HANDLE)InterlockedExchangePointer((PVOID volatile *)&g_evStop, NULL);
@@ -189,8 +205,11 @@ static VOID CALLBACK Tick(HWND h, UINT m, UINT_PTR i, DWORD t) {
     }
 }
 
+/* Ignora Ctrl+C / Ctrl+Break, pero si cierran la ventana con la X ejecuta Restaurar(). */
 static BOOL WINAPI Cierre(DWORD e) { if (e == CTRL_C_EVENT || e == CTRL_BREAK_EVENT) return TRUE; Restaurar(); return FALSE; }
 
+/* Hilo exclusivo de maxima prioridad para el Hook: necesita su propio bucle GetMessage()
+ * para que el bloqueo nunca se congele mientras main() espera teclas en _getch(). */
 static DWORD WINAPI Hilo(LPVOID p) {
     MSG m; (void)p; g_hilo = GetCurrentThreadId();
     SetThreadPriority(GetCurrentThread(), THREAD_PRIORITY_TIME_CRITICAL);

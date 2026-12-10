@@ -1,14 +1,30 @@
 /* ============================================================================
  * GUIA DE EJERCICIOS 17 (PUNTEROS) - EJERCICIO 02:
- * ARITMETICA DE PUNTEROS SOBRE ARREGLOS (p + 1, p++, *(p + i), p2 - p1)
+ * ARITMETICA DE PUNTEROS SOBRE ARREGLOS: x[i] ES LO MISMO QUE *(x + i)
  *
- * TEORIA RAPIDA (como vive un arreglo en memoria):
- *   En C, el nombre de un arreglo (datos) equivale a &datos[0].
- *   Si int *p = datos (y cada int mide 4 bytes):
- *     - p     apunta a datos[0] (ej: 0x2000)
- *     - p + 1 apunta a datos[1] (ej: 0x2004 -> salta sizeof(int), NO 1 byte!)
- *     - *(p + i) es exactamente igual a datos[i]
- *     - Restar dos punteros del mismo arreglo (hallado - datos) da el INDICE.
+ * TEORIA RAPIDA (explicacion completa del ejemplo clasico de clase):
+ *   Supongamos:   int a[3] = {1, 2, 3};   (cada int ocupa 4 bytes seguidos)
+ *     Direccion:   0x2000     0x2004     0x2008
+ *                 [ a[0]=1 ] [ a[1]=2 ] [ a[2]=3 ]
+ *
+ *   Regla 1: El nombre del arreglo 'a' ES la direccion del primer elemento.
+ *            Por eso escribir (p = a;) y escribir (p = &a[0];) hacen
+ *            EXACTAMENTE LO MISMO: guardan 0x2000 dentro de 'p'.
+ *   Regla 2: Sumar 'i' a un puntero salta (i * sizeof(tipo)) bytes:
+ *            - *p = 5;        -> abre 0x2000 y cambia a[0] -> {5, 2, 3}
+ *            - *(p + 2) = 9;  -> salta 2 enteros (0x2008) y cambia a[2] -> {5, 2, 9}
+ *
+ *   ¿QUE PASA SI APUNTAS AL SEGUNDO ELEMENTO (p = a + 1  o  p = &a[1])?
+ *     - 'p' guarda 0x2004 (el 2do elemento). Todo se vuelve relativo a 'p':
+ *         *(p - 1) -> mira atras a 0x2000 (a[0])
+ *         *p       -> abre donde esta parado: 0x2004 (a[1])
+ *         *(p + 1) -> salta adelante a 0x2008 (a[2])
+ *     - ¡CUIDADO! Si estando en p = a + 1 hicieras *(p + 2) = 9, caeria en
+ *       0x200C (a[3], FUERA del arreglo de 3 elementos: corrupcion de memoria).
+ *
+ *   OJO CON LAS 2 TRAMPAS DE EXAMEN:
+ *     - *(p + 2) != *p + 2 : sin parentesis, (*p + 2) toma a[0] y le suma 2!
+ *     - 'p' SI se puede mover (p++), pero el nombre 'a' es fijo (a++ es ilegal).
  *
  * POR QUE SIRVE ESTO EN LA PRACTICA:
  *   1) Evitas copiar el arreglo al llamar funciones: solo pasas la direccion
@@ -18,7 +34,7 @@
  *   3) 'const int *' protege los datos en funciones de solo lectura (mostrar,
  *      sumar, buscar): el compilador impide alterarlos por accidente.
  *   4) Devolver (const int *) al buscar te da la ubicacion real o NULL si no
- *      existe, sin inventar codigos magicos como -1.
+ *      existe, y restar (hallado - datos) te calcula el indice exacto.
  * ============================================================================ */
 #include "validaciones_punteros.h"
 
@@ -115,8 +131,27 @@ int main(void) {
     }
 
     mostrar_ptr(datos, n, "\nOriginal ");
+    printf("Direcciones en RAM (observa como avanzan de %u en %u bytes):\n",
+           (unsigned)sizeof(int), (unsigned)sizeof(int));
+    for (i = 0; i < n; i++) {
+        printf("  datos + %d = %p  ->  *(datos + %d) = %d\n",
+               i, (const void *)(datos + i), i, *(datos + i));
+    }
+
+    /* Demostracion en vivo de apuntar al 2do elemento: seg = datos + 1 */
+    {
+        const int *seg = datos + 1; /* equivalente exacto a &datos[1] */
+        printf("\nSi paramos un puntero en el 2do elemento (seg = datos + 1 = %p):\n",
+               (const void *)seg);
+        printf("  Anterior *(seg - 1) [datos[0]]: %d\n", *(seg - 1));
+        printf("  Actual   *seg       [datos[1]]: %d\n", *seg);
+        if (n >= 3) {
+            printf("  Siguiente *(seg + 1) [datos[2]]: %d\n", *(seg + 1));
+        }
+    }
+
     suma = sumar_ptr(datos, n);
-    printf("Suma: %lld | Promedio: %.2f\n", suma, (double)suma / n);
+    printf("\nSuma: %lld | Promedio: %.2f\n", suma, (double)suma / n);
 
     invertir_ptr(datos, n);
     mostrar_ptr(datos, n, "Invertido");
